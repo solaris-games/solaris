@@ -387,7 +387,9 @@ export default class GameListService {
             afk:
                 player?.afk ||
                 Boolean(
-                    game.afkers.find((i) => i.toString() === userId.toString()),
+                    game.afkers?.find(
+                        (i) => i.toString() === userId.toString(),
+                    ),
                 ),
             position,
         };
