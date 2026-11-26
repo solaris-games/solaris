@@ -2,6 +2,7 @@ import { BitmapText, Container } from "pixi.js";
 import type { UserGameSettings } from "@solaris/common";
 import Helpers from "../helpers";
 import type { Game, Star as StarData } from "../types/game";
+import { isVisible } from "../util/zoom";
 
 const NAME_SIZE = 4;
 const SHIPS_SMALL_SIZE = 6;
@@ -167,26 +168,35 @@ export class StarLabels {
         isSelected: boolean,
         isMouseOver: boolean,
     ) {
+        const isNameVisible = isVisible(
+            this.userSettings.map.zoomLevels.star.name,
+            "micro",
+            zoomPercent,
+        );
+
         if (this.nameText) {
-            this.nameText.visible =
-                isSelected ||
-                zoomPercent >= this.userSettings.map.zoomLevels.star.name;
+            this.nameText.visible = isSelected || isNameVisible;
         }
 
-        let small_ships =
-            zoomPercent >= this.userSettings.map.zoomLevels.star.name ||
-            isSelected;
-        let visible_ships = !!(
+        const smallShips = isSelected || isNameVisible;
+        const visibleShips = Boolean(
             this.data.isInScanningRange &&
             (isSelected ||
                 isMouseOver ||
-                zoomPercent >= this.userSettings.map.zoomLevels.star.shipCount)
+                isVisible(
+                    this.userSettings.map.zoomLevels.star.shipCount,
+                    "micro",
+                    zoomPercent,
+                )),
         );
 
-        if (this.shipsSmallText)
-            this.shipsSmallText.visible = small_ships && visible_ships;
-        if (this.shipsBigText)
-            this.shipsBigText.visible = !small_ships && visible_ships;
+        if (this.shipsSmallText) {
+            this.shipsSmallText.visible = smallShips && visibleShips;
+        }
+
+        if (this.shipsBigText) {
+            this.shipsBigText.visible = !smallShips && visibleShips;
+        }
     }
 
     get partialTextVisible(): boolean {
@@ -206,12 +216,12 @@ export class StarLabels {
     }
 
     _hasUnknownShips() {
-        let carriersOrbiting = this._getCarriers();
-        let scramblers = carriersOrbiting.reduce(
+        const carriersOrbiting = this._getCarriers();
+        const scramblers = carriersOrbiting.reduce(
             (sum, c) => sum + (c.ships === null ? 1 : 0),
             0,
         );
-        let scrambler = this.data.ships == null;
+        const scrambler = this.data.ships == null;
         return (scramblers || scrambler) && this.data.isInScanningRange;
     }
 }

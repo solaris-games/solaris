@@ -3,6 +3,7 @@ import type { UserGameSettings } from "@solaris/common";
 import type { DrawingContext } from "../container";
 import Helpers from "../helpers";
 import type { Game, Star } from "../types/game";
+import { isVisible } from "../util/zoom";
 
 type Planet = {
     index: number;
@@ -154,8 +155,11 @@ export class Planets {
     updateVisibility(zoomPercent: number) {
         this.container.visible = Boolean(
             this.data.isInScanningRange &&
-            zoomPercent >=
+            isVisible(
                 this.userSettings.map.zoomLevels.star.naturalResources,
+                "micro",
+                zoomPercent,
+            ),
         );
     }
 

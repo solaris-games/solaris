@@ -24,6 +24,7 @@ import { EventEmitter } from "./eventEmitter";
 import { Planets } from "./components/planets";
 import { StarLabels } from "./components/starLabels";
 import { NaturalResourcesRing } from "./components/naturalResourcesRing";
+import { isVisible } from "./util/zoom";
 
 const CULLING_MARGIN = 16;
 
@@ -712,8 +713,11 @@ export class Star
         if (this.infrastructureText)
             this.infrastructureText.visible =
                 this.isSelected ||
-                this.zoomPercent >=
-                    this.userSettings.map.zoomLevels.star.infrastructure;
+                isVisible(
+                    this.userSettings.map.zoomLevels.star.infrastructure,
+                    "micro",
+                    this.zoomPercent,
+                );
 
         const partialRing = this.labels.partialTextVisible;
 

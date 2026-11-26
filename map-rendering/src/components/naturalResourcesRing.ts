@@ -2,6 +2,7 @@ import Helpers from "../helpers";
 import type { UserGameSettings } from "@solaris/common";
 import type { Star } from "../types/game";
 import { Container, Graphics } from "pixi.js";
+import { isVisible } from "../util/zoom";
 
 const MAX_LOD = 4;
 
@@ -35,8 +36,11 @@ export class NaturalResourcesRing {
             if (this.naturalResourcesRingGraphics[lod]) {
                 this.naturalResourcesRingGraphics[lod].visible = Boolean(
                     this.data.isInScanningRange &&
-                    zoomPercent >=
+                    isVisible(
                         this.userSettings.map.zoomLevels.star.naturalResources,
+                        "micro",
+                        zoomPercent,
+                    ),
                 );
             }
         }

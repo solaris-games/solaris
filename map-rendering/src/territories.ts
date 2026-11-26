@@ -2,6 +2,7 @@ import { Container } from "pixi.js";
 import type { Game } from "./types/game";
 import type { DrawingContext } from "./container";
 import { DistanceService, type UserGameSettings } from "@solaris/common";
+import { isVisible } from "./util/zoom";
 
 export class Territories {
     container: Container;
@@ -83,8 +84,11 @@ export class Territories {
         this.zoomPercent = zoomPercent;
 
         if (this.container) {
-            this.container.visible =
-                zoomPercent <= this.userSettings.map.zoomLevels.territories;
+            this.container.visible = isVisible(
+                this.userSettings.map.zoomLevels.territories,
+                "macro",
+                zoomPercent,
+            );
         }
     }
 }
