@@ -40,14 +40,14 @@
           />
         </div>
         <div class="col-5">
-          <buttonF
+          <button
             class="btn btn-sm btn-secondary"
             @click="loadPreviousTick(turnTicks)"
             :disabled="isLoading || tick <= minimumTick"
             :title="`Jump back ${turnTicks} ticks`"
           >
             <i class="fas fa-angle-double-left"></i>
-          </buttonF>
+          </button>
           <button
             class="btn btn-sm btn-secondary ms-1"
             @click="loadPreviousTick(1)"
