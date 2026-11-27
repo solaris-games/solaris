@@ -26,7 +26,7 @@ import { StarLabels } from "./components/starLabels";
 import { NaturalResourcesRing } from "./components/naturalResourcesRing";
 import { isVisible } from "./util/zoom";
 
-const CULLING_MARGIN = 16;
+const SPECIALIST_MARGIN = 2;
 
 export type BasicStarClickEvent = {
     eventData?: FederatedPointerEvent;
@@ -891,8 +891,13 @@ export class Star
 
     private _updateOrbitingSpecialistsPosition() {
         if (this.orbitingSpecialistsContainer) {
-            this.orbitingSpecialistsContainer.x =
-                this.labels.container.x + this.labels.container.width + 2;
+            if (this.labels.partialTextVisible) {
+                this.orbitingSpecialistsContainer.x =
+                    this.labels.container.getLocalBounds().maxX +
+                    SPECIALIST_MARGIN;
+            } else {
+                this.orbitingSpecialistsContainer.x = 14;
+            }
             this.orbitingSpecialistsContainer.y = -6;
         }
     }
