@@ -66,7 +66,6 @@ export class Star
     isMouseOver: boolean;
     zoomPercent: number;
     showIgnoreBulkUpgradeInfrastructure: boolean;
-    zoomDepth: number;
     game: Game;
     data: StarData;
     context: DrawingContext;
@@ -140,20 +139,6 @@ export class Star
         this.isMouseOver = false;
         this.zoomPercent = 100;
         this.showIgnoreBulkUpgradeInfrastructure = false;
-        /**
-      Zoomdepth
-      I'd make this an enum if I could...
-
-      This is a value ranging from 1 to 4
-      1: Display stars only
-      2: Display shipcounts and orbit
-      3: Display shipcount, orbit and name
-      4: Display shipcount, orbit, name and infrastructure
-
-      What zoompercentage corresponds with what depth level
-      can be read from static property "zoomLevelDefinitions"
-    */
-        this.zoomDepth = 1;
 
         this.update(game, data, userSettings);
     }
@@ -769,24 +754,7 @@ export class Star
     //This could in the future be a setter function on ZoomPercent
     refreshZoom(zoomPercent: number) {
         this.zoomPercent = zoomPercent;
-        this._updateDepthLevel();
-    }
-
-    //I hope I can make this independant from this class at some point
-    ///Updates the zoomDepth value according to zoomPercent
-    _updateDepthLevel() {
-        let old = this.zoomDepth;
-        this.zoomDepth = 1;
-        for (let depth in this.userSettings.map.zoomLevels.star) {
-            if (
-                this.userSettings.map.zoomLevels.star[depth] < this.zoomPercent
-            ) {
-                this.zoomDepth = this.userSettings.map.zoomLevels.star[depth];
-            }
-        }
-
-        //Update everything
-        if (this.zoomDepth != old) this.updateVisibility();
+        this.updateVisibility();
     }
 
     destroy() {
@@ -855,8 +823,6 @@ export class Star
         if (!this.data.isInScanningRange) {
             return;
         }
-
-        // TODO: Check visibility
 
         const nr = this.data.naturalResources as NaturalResources | undefined; //this can actually be undefined, limitation of the type definitions right now
         let nrText: string;
