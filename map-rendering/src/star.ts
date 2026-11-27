@@ -829,6 +829,10 @@ export class Star
             return;
         }
 
+        if (!this.data.isInScanningRange) {
+            return;
+        }
+
         // TODO: Check visibility
 
         const nr = this.data.naturalResources as NaturalResources | undefined; //this can actually be undefined, limitation of the type definitions right now
