@@ -18,6 +18,7 @@ export type MapZoomLevels = {
         name: number;
         naturalResources: number;
         infrastructure: number;
+        orbitingSpecialists: number;
     };
     background: {
         nebulas: number;

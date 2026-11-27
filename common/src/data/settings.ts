@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: UserGameSettings = {
                 name: 160,
                 naturalResources: 160,
                 infrastructure: 200,
+                orbitingSpecialists: 160,
             },
             background: {
                 nebulas: 100,

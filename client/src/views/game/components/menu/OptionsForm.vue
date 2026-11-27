@@ -745,6 +745,21 @@
             />
           </div>
         </div>
+
+        <div class="row pt-1 pb-1 ms-1">
+          <label for="star-orbiting-specialists-zoom" class="col col-form-label"
+            >Star Orbiting Specialists</label
+          >
+          <div class="col">
+            <input
+              type="number"
+              class="form-control"
+              id="star-orbiting-specialists-zoom"
+              v-model.number="settings.map.zoomLevels.star.orbitingSpecialists"
+              :disabled="isSavingSettings"
+            />
+          </div>
+        </div>
       </div>
 
       <div class="mb-1 pb-1">

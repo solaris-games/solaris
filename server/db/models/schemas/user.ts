@@ -317,6 +317,11 @@ const schema = new Schema({
                         required: false,
                         default: 200,
                     },
+                    orbitingSpecialists: {
+                        type: Types.Number,
+                        required: false,
+                        default: 160,
+                    },
                 },
                 background: {
                     nebulas: {

@@ -292,6 +292,7 @@ export const parseUpdateSettingsRequest: Validator<UserGameSettings> = object({
                 name: number,
                 naturalResources: number,
                 infrastructure: number,
+                orbitingSpecialists: number,
             }),
             background: object({
                 nebulas: number,

@@ -730,10 +730,22 @@ export class Star
                 );
         }
 
+        if (this.orbitingSpecialistsContainer) {
+            this.orbitingSpecialistsContainer.visible =
+                this.isSelected ||
+                isVisible(
+                    this.userSettings.map.zoomLevels.star.orbitingSpecialists,
+                    "micro",
+                    this.zoomPercent,
+                );
+        }
+
         const partialRing = this.labels.partialTextVisible;
 
         this.shapePartGraphics.visible = partialRing;
         this.shapeFullGraphics.visible = !partialRing;
+
+        this._updateOrbitingSpecialistsPosition();
     }
 
     deselectAllText() {
@@ -877,6 +889,14 @@ export class Star
         this.container.addChild(this.naturalResourcesText);
     }
 
+    private _updateOrbitingSpecialistsPosition() {
+        if (this.orbitingSpecialistsContainer) {
+            this.orbitingSpecialistsContainer.x =
+                this.labels.container.x + this.labels.container.width + 2;
+            this.orbitingSpecialistsContainer.y = -6;
+        }
+    }
+
     private drawOrbitingSpecialists() {
         if (this.orbitingSpecialistsContainer) {
             this.orbitingSpecialistsContainer.removeChildren();
@@ -884,10 +904,12 @@ export class Star
             this.orbitingSpecialistsContainer = null;
         }
 
-        // TODO: Check visibility
+        if (this.userSettings.map.displayOrbitingSpecialists !== "enabled") {
+            return;
+        }
 
         this.orbitingSpecialistsContainer = new Container();
-        this.orbitingSpecialistsContainer.x = 32;
+        this._updateOrbitingSpecialistsPosition();
 
         const orbiting = Helpers.getCarriersOrbitingStar(this.game, this.data);
 
