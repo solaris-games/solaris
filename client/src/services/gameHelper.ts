@@ -148,50 +148,6 @@ class GameHelper {
     return Math.hypot(loc2.x - loc1.x, loc2.y - loc1.y);
   }
 
-  getClosestStar(stars, point) {
-    let closestStar = stars[0];
-    let smallerDistance = Number.MAX_VALUE;
-
-    for (let star of stars) {
-      let distance = this.getDistanceBetweenLocations(star.location, point);
-
-      if (distance < smallerDistance) {
-        smallerDistance = distance;
-        closestStar = star;
-      }
-    }
-
-    return {
-      star: closestStar,
-      distance: smallerDistance,
-    };
-  }
-
-  getAngleBetweenLocations(loc1: Location, loc2: Location) {
-    return Math.atan2(loc2.y - loc1.y, loc2.x - loc1.x);
-  }
-
-  getPointFromLocation(loc: Location, angle: number, distance: number) {
-    return {
-      x: loc.x + Math.cos(angle) * distance,
-      y: loc.y + Math.sin(angle) * distance,
-    };
-  }
-
-  isInstantTravel(prev: RulerPoint, curr: RulerPoint) {
-    if (prev.type === "star" && curr.type === "star") {
-      const prevObj = prev.object as Star;
-      const currObj = curr.object as Star;
-
-      return (
-        prevObj.wormHoleToStarId === currObj._id &&
-        currObj.wormHoleToStarId === prevObj._id
-      );
-    }
-
-    return false;
-  }
-
   getTickDistance(
     game: Game,
     carrier: Carrier | null,
@@ -256,83 +212,6 @@ class GameHelper {
     const productionTicks = game.settings.galaxy.productionTicks;
 
     return (currentProductionTick + 1) * productionTicks - currentTick;
-  }
-
-  // TODO: This has all been copy/pasted from the API services
-  // is there a way to share these functions in a core library?
-  calculateWaypointTicks(game: Game, carrier: Carrier, waypoint) {
-    const delayTicks = waypoint.delayTicks || 0;
-
-    const carrierOwner = this.getPlayerById(game, carrier.ownedByPlayerId!)!;
-
-    // if the waypoint is going to the same star then it is at least 1
-    // tick, plus any delay ticks.
-    if (waypoint.source === waypoint.destination) {
-      return 1 + delayTicks;
-    }
-
-    const sourceStar = this.getStarById(game, waypoint.source)!;
-    const destinationStar = this.getStarById(game, waypoint.destination)!;
-
-    // If the carrier can travel instantly then it'll take 1 tick + any delay.
-    const instantSpeed = Boolean(
-      sourceStar && this.isStarPairWormHole(sourceStar, destinationStar),
-    );
-
-    if (instantSpeed) {
-      return 1 + delayTicks;
-    }
-
-    let source = sourceStar == null ? carrier.location : sourceStar.location;
-    let destination = destinationStar.location;
-
-    // If the carrier is already en-route, then the number of ticks will be relative
-    // to where the carrier is currently positioned.
-    if (!carrier.orbiting && carrier.waypoints[0]._id === waypoint._id) {
-      source = carrier.location;
-    }
-
-    let distance = this.getDistanceBetweenLocations(source, destination);
-    let warpSpeed = this.canTravelAtWarpSpeed(
-      game,
-      carrierOwner,
-      carrier,
-      sourceStar,
-      destinationStar,
-    );
-
-    // Calculate how far the carrier will move per tick.
-    let tickDistance = this.getCarrierDistancePerTick(
-      game,
-      carrier,
-      warpSpeed,
-      instantSpeed,
-    );
-    let ticks = 1;
-
-    if (tickDistance) {
-      ticks = Math.ceil(distance / tickDistance);
-    }
-
-    ticks += delayTicks; // Add any delay ticks the waypoint has.
-
-    return ticks;
-  }
-
-  calculateWaypointTicksEta(game, carrier, waypoint) {
-    let totalTicks = 0;
-
-    for (let i = 0; i < carrier.waypoints.length; i++) {
-      let cwaypoint = carrier.waypoints[i];
-
-      totalTicks += this.calculateWaypointTicks(game, carrier, cwaypoint);
-
-      if (cwaypoint === waypoint) {
-        break;
-      }
-    }
-
-    return totalTicks;
   }
 
   canTravelAtWarpSpeed(
@@ -610,10 +489,6 @@ class GameHelper {
     );
   }
 
-  isCapitalElimination(game) {
-    return game.settings.conquest.capitalStarElimination === "enabled";
-  }
-
   isKingOfTheHillMode(game) {
     return game.settings.general.mode === "kingOfTheHill";
   }
@@ -879,10 +754,6 @@ class GameHelper {
     return DateTime.fromJSDate(new Date(date)).toFormat("ccc d LLL HH:mm");
   }
 
-  getGamePlayerShapesCount(game) {
-    return new Set([...game.galaxy.players.map((p) => p.shape)]).size;
-  }
-
   isRealTimeGame(game) {
     return game.settings.gameTime.gameType === "realTime";
   }
@@ -1093,23 +964,6 @@ class GameHelper {
     return fromEconomy - upkeep + this._getBankingCredits(game, player);
   }
 
-  calculateTickIncome(game: Game, player: Player) {
-    const stars = this.getStarsOwnedByPlayer(player, game.galaxy.stars).filter(
-      (s) => s.specialistId === 12,
-    ); // Financial Analyst
-
-    const creditsPerTickByScience =
-      stars[0]?.specialist?.modifiers?.special?.creditsPerTickByScience ?? 0;
-
-    return (
-      stars.reduce(
-        (totalScience, star) =>
-          totalScience + (star.infrastructure?.science ?? 0),
-        0,
-      ) * creditsPerTickByScience
-    );
-  }
-
   getGameTypeFriendlyText(game) {
     return {
       tutorial: "Tutorial",
@@ -1147,10 +1001,6 @@ class GameHelper {
     return game.settings.general.type === "custom";
   }
 
-  isFluxGame(game) {
-    return game.settings.general.fluxEnabled === "enabled";
-  }
-
   isFeaturedGame(game) {
     return game.settings.general.featured === true;
   }
@@ -1168,28 +1018,6 @@ class GameHelper {
       creditor,
       isCreditor,
     };
-  }
-
-  calculateCombatEventShipCount(star, carriers, key) {
-    let array = star ? carriers.concat([star]) : carriers; //Add the star if we need to
-
-    let unscrambled = array.filter((c) => c[key] !== "???");
-    let scrambled = array.filter((c) => c[key] === "???");
-
-    if (scrambled.length === unscrambled.length) return "???"; //If everything is scrambled, the total is scrambled.
-
-    let result = unscrambled.reduce((sum, c) => sum + c[key], 0).toString(); //Add up all the ships
-
-    if (scrambled.length) {
-      //If any carriers are scramled, add a *
-      result += "*";
-    }
-
-    return result;
-  }
-
-  isPopulationCapped(game) {
-    return game.settings.player.populationCap.enabled === "enabled";
   }
 
   isGameAllowAbandonStars(game) {
