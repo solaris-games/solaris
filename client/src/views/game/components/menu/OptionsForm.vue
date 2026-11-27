@@ -606,7 +606,7 @@
         <h6>Map Feature Distance (%)</h6>
 
         <div class="row pt-1 pb-1">
-          <label for="" class="col col-form-label">Zoomed-Out Features</label>
+          <label for="" class="col col-form-label">Macro Features</label>
         </div>
 
         <div class="row pt-1 pb-1 ms-1">
@@ -640,7 +640,7 @@
         </div>
 
         <div class="row pt-1 pb-1">
-          <label for="" class="col col-form-label">Zoomed-In Features</label>
+          <label for="" class="col col-form-label">Micro Features</label>
         </div>
 
         <div class="row pt-1 pb-1 ms-1">
