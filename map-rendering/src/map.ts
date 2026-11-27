@@ -53,6 +53,12 @@ export type ModeWaypoints = {
     carrier: CarrierData;
 };
 
+export type ViewportData = {
+    center: PIXI.Point;
+    xradius: number;
+    yradius: number;
+};
+
 export type Mode = ModeGalaxy | ModeRuler | ModeWaypoints;
 
 export class Map {

@@ -3,6 +3,7 @@ import type { Game } from "./types/game";
 import type { DrawingContext } from "./container";
 import { DistanceService, type UserGameSettings } from "@solaris/common";
 import helpers from "./helpers";
+import { isVisible } from "./util/zoom";
 
 class PlayerNames {
     container: Container;
@@ -179,8 +180,11 @@ class PlayerNames {
     _updateZoom(zoomPercent: number, zoomChanging: boolean) {
         if (zoomChanging) {
             if (this.container) {
-                this.container.visible =
-                    zoomPercent <= this.userSettings.map.zoomLevels.playerNames;
+                this.container.visible = isVisible(
+                    this.userSettings.map.zoomLevels.playerNames,
+                    "macro",
+                    zoomPercent,
+                );
             }
         }
     }

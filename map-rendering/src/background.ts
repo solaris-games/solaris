@@ -1,10 +1,12 @@
-import { Container, Sprite, type BLEND_MODES } from "pixi.js";
+import { type BLEND_MODES, Container, Sprite } from "pixi.js";
 import TextureService from "./texture";
 import * as rng from "random-seed";
 import helpers from "./helpers";
 import type { Game } from "./types/game";
 import type { DrawingContext } from "./container";
 import type { UserGameSettings } from "@solaris/common";
+import { isVisible } from "./util/zoom";
+import { ViewportData } from "./map";
 
 interface BackgroundSprite extends Sprite {
     parallax: number;
@@ -15,19 +17,14 @@ interface BackgroundSprite extends Sprite {
     baseScaleTime: number;
 }
 
+const MAX_PARALLAX = 0.333;
+const STAR_DENSITY = 10;
+const STAR_SCALE = 1.0 / 8.0;
+const NEBULA_SCALE = 1.5;
+const NEBULA_DELTA_SCALE = NEBULA_SCALE * 0.25;
+const NEBULA_DELTA_ROTATION = (Math.PI * 2.0) / 64.0;
+
 export class Background {
-    static MAX_PARALLAX = 0.333;
-    static STAR_DENSITY = 10; // maybe make this into a user setting?
-    static STAR_SCALE = 1.0 / 8.0;
-    static NEBULA_SCALE = 1.5;
-    static NEBULA_DELTA_SCALE = Background.NEBULA_SCALE * 0.25;
-    static NEBULA_DELTA_ROTATION = (Math.PI * 2.0) / 64.0;
-
-    static zoomLevelDefinitions = {
-        nebulas: 100,
-        stars: 100,
-    };
-
     container: Container;
     starContainer: Container;
     zoomPercent: number;
@@ -62,8 +59,6 @@ export class Background {
         this.galaxyCenterX = helpers.calculateGalaxyCenterX(game);
         this.galaxyCenterY = helpers.calculateGalaxyCenterY(game);
 
-        Background.zoomLevelDefinitions =
-            userSettings.map.zoomLevels.background;
         this.container.alpha = userSettings.map.background.nebulaOpacity;
         this.starContainer.alpha = userSettings.map.background.starsOpacity;
 
@@ -194,7 +189,7 @@ export class Background {
                             nebulaSprite.anchor.set(0.5);
 
                             nebulaSprite.parallax =
-                                this.rng.random() * Background.MAX_PARALLAX;
+                                this.rng.random() * MAX_PARALLAX;
                             nebulaSprite.blendMode = this.blendMode;
 
                             nebulaSprite.originX = nebulaSprite.x;
@@ -213,14 +208,14 @@ export class Background {
                             if (this.rng.random() > (1.0 / 3.0) * 2.0) {
                                 nebulaSprite.tint = NEBULA_COLOUR3;
                             }
-                            nebulaSprite.scale.x = Background.NEBULA_SCALE;
-                            nebulaSprite.scale.y = Background.NEBULA_SCALE;
+                            nebulaSprite.scale.x = NEBULA_SCALE;
+                            nebulaSprite.scale.y = NEBULA_SCALE;
 
                             this.container.addChild(nebulaSprite);
 
                             let starCount = 0;
                             const starTexture = TextureService.STAR_TEXTURE;
-                            while (starCount < Background.STAR_DENSITY) {
+                            while (starCount < STAR_DENSITY) {
                                 starCount += 1;
                                 const starSprite = new Sprite(
                                     starTexture,
@@ -242,25 +237,23 @@ export class Background {
                                 starSprite.anchor.set(0.5);
 
                                 starSprite.parallax =
-                                    this.rng.random() * Background.MAX_PARALLAX;
+                                    this.rng.random() * MAX_PARALLAX;
                                 starSprite.blendMode = this.blendMode;
 
                                 starSprite.originX = starSprite.x;
                                 starSprite.originY = starSprite.y;
 
                                 const inverseParallaxNormalized =
-                                    1.0 -
-                                    starSprite.parallax /
-                                        Background.MAX_PARALLAX;
+                                    1.0 - starSprite.parallax / MAX_PARALLAX;
                                 starSprite.scale.x =
-                                    (Background.STAR_SCALE +
+                                    (STAR_SCALE +
                                         inverseParallaxNormalized *
-                                            Background.STAR_SCALE) /
+                                            STAR_SCALE) /
                                     2.0;
                                 starSprite.scale.y =
-                                    (Background.STAR_SCALE +
+                                    (STAR_SCALE +
                                         inverseParallaxNormalized *
-                                            Background.STAR_SCALE) /
+                                            STAR_SCALE) /
                                     2.0;
 
                                 this.starContainer.addChild(starSprite);
@@ -276,59 +269,62 @@ export class Background {
         this.zoomPercent = zoomPercent;
 
         if (this.container) {
-            this.container.visible =
-                zoomPercent > Background.zoomLevelDefinitions.nebulas;
+            this.container.visible = isVisible(
+                this.userSettings.map.zoomLevels.background.nebulas,
+                "micro",
+                zoomPercent,
+            );
         }
         if (this.starContainer) {
-            this.starContainer.visible =
-                zoomPercent > Background.zoomLevelDefinitions.stars;
+            this.starContainer.visible = isVisible(
+                this.userSettings.map.zoomLevels.background.stars,
+                "micro",
+                zoomPercent,
+            );
         }
     }
 
-    onTick(deltaTime: number, viewportData) {
+    onTick(deltaTime: number, viewportData: ViewportData) {
         this.time += deltaTime * 1000;
-        let compressedTime = this.time * this.timeScale;
+        const compressedTime = this.time * this.timeScale;
         for (let i = 0; i < this.container.children.length; i++) {
-            let child = this.container.children[i] as BackgroundSprite;
-            let deltax = viewportData.center.x - child.originX;
-            let deltay = viewportData.center.y - child.originY;
+            const child = this.container.children[i] as BackgroundSprite;
+            const deltax = viewportData.center.x - child.originX;
+            const deltay = viewportData.center.y - child.originY;
 
             child.x = child.originX + deltax * child.parallax;
             child.y = child.originY + deltay * child.parallax;
 
             if (this.moveNebulas) {
-                // TODO compare performance of this conditional branch with looping the child array twice
                 child.scale.x =
-                    Background.NEBULA_SCALE +
+                    NEBULA_SCALE +
                     Math.sin(child.baseScaleTime + compressedTime) *
-                        Background.NEBULA_DELTA_SCALE;
+                        NEBULA_DELTA_SCALE;
                 child.rotation =
                     child.baseRotation +
                     Math.sin(child.baseRotationTime + compressedTime) *
-                        Background.NEBULA_DELTA_ROTATION;
+                        NEBULA_DELTA_ROTATION;
             }
         }
 
         for (let i = 0; i < this.starContainer.children.length; i++) {
-            let child = this.starContainer.children[i] as BackgroundSprite;
-            let deltax = viewportData.center.x - child.originX;
-            let deltay = viewportData.center.y - child.originY;
+            const child = this.starContainer.children[i] as BackgroundSprite;
+            const deltax = viewportData.center.x - child.originX;
+            const deltay = viewportData.center.y - child.originY;
 
             child.x = child.originX + deltax * child.parallax;
             child.y = child.originY + deltay * child.parallax;
         }
     }
 
-    _getNumberFromHexString(colorString) {
-        let hexString = colorString.replace(/^#/, "");
+    _getNumberFromHexString(colorString: string) {
+        const hexString = colorString.replace(/^#/, "");
 
         if (!/^[0-9A-F]{6}$/i.test(hexString)) {
             throw new Error("Invalid Hex Color String");
         }
 
-        let hex = parseInt(hexString, 16);
-
-        return hex;
+        return parseInt(hexString, 16);
     }
 }
 
