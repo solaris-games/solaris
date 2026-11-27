@@ -710,7 +710,7 @@ export class Star
             apparentScale,
         );
 
-        if (this.infrastructureText)
+        if (this.infrastructureText) {
             this.infrastructureText.visible =
                 this.isSelected ||
                 isVisible(
@@ -718,6 +718,17 @@ export class Star
                     "micro",
                     this.zoomPercent,
                 );
+        }
+
+        if (this.naturalResourcesText) {
+            this.naturalResourcesText.visible =
+                this.isSelected ||
+                isVisible(
+                    this.userSettings.map.zoomLevels.star.naturalResources,
+                    "micro",
+                    this.zoomPercent,
+                );
+        }
 
         const partialRing = this.labels.partialTextVisible;
 
