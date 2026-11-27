@@ -255,6 +255,13 @@ const schema = new Schema({
                     min: 0.0,
                     max: 1.0,
                 },
+                starDensity: {
+                    type: Types.Number,
+                    required: false,
+                    default: 10,
+                    min: 0,
+                    max: 40,
+                },
                 blendMode: {
                     type: Types.String,
                     required: false,

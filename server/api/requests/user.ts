@@ -268,6 +268,13 @@ export const parseUpdateSettingsRequest: Validator<UserGameSettings> = object({
                     to: 1,
                 },
             }),
+            starDensity: numberAdv({
+                range: {
+                    from: 0,
+                    to: 40,
+                },
+                integer: true,
+            }),
             blendMode: stringEnumeration<SettingBlendMode, SettingBlendMode[]>([
                 "ADD",
                 "NORMAL",

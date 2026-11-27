@@ -480,6 +480,24 @@
         </div>
 
         <div class="row pt-1 pb-1 ms-1">
+          <label for="star-density" class="col col-form-label"
+            >Star Density</label
+          >
+          <div class="col">
+            <input
+              type="range"
+              min="0"
+              max="40"
+              step="1"
+              class="form-range w-100"
+              id="star-density"
+              v-model.number="settings.map.background.starDensity"
+              :disabled="isSavingSettings"
+            />
+          </div>
+        </div>
+
+        <div class="row pt-1 pb-1 ms-1">
           <label
             for="background-blend-mode"
             class="col-12 col-sm-6 col-form-label"

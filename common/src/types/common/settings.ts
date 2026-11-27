@@ -59,6 +59,7 @@ export type UserGameSettings = {
             moveNebulas: SettingEnabledDisabled;
             nebulaMovementSpeed: number;
             starsOpacity: number;
+            starDensity: number;
             blendMode: SettingBlendMode;
             nebulaColour1: string;
             nebulaColour2: string;

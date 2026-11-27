@@ -6,7 +6,7 @@ import type { Game } from "./types/game";
 import type { DrawingContext } from "./container";
 import type { UserGameSettings } from "@solaris/common";
 import { isVisible } from "./util/zoom";
-import { ViewportData } from "./map";
+import type { ViewportData } from "./map";
 
 interface BackgroundSprite extends Sprite {
     parallax: number;
@@ -18,7 +18,6 @@ interface BackgroundSprite extends Sprite {
 }
 
 const MAX_PARALLAX = 0.333;
-const STAR_DENSITY = 10;
 const STAR_SCALE = 1.0 / 8.0;
 const NEBULA_SCALE = 1.5;
 const NEBULA_DELTA_SCALE = NEBULA_SCALE * 0.25;
@@ -85,6 +84,7 @@ export class Background {
         const NEBULA_FREQUENCY =
             this.userSettings.map.background.nebulaFrequency;
         const NEBULA_DENSITY = this.userSettings.map.background.nebulaDensity;
+        const STAR_DENSITY = this.userSettings.map.background.starDensity;
 
         const FALLBACK_NEBULA_COLOR = 0xffffff;
 
