@@ -258,9 +258,9 @@ const schema = new Schema({
                 starDensity: {
                     type: Types.Number,
                     required: false,
-                    default: 10,
+                    default: 30,
                     min: 0,
-                    max: 40,
+                    max: 120,
                 },
                 blendMode: {
                     type: Types.String,

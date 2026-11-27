@@ -487,7 +487,7 @@
             <input
               type="range"
               min="0"
-              max="40"
+              max="120"
               step="1"
               class="form-range w-100"
               id="star-density"

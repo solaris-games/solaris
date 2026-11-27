@@ -271,7 +271,7 @@ export const parseUpdateSettingsRequest: Validator<UserGameSettings> = object({
             starDensity: numberAdv({
                 range: {
                     from: 0,
-                    to: 40,
+                    to: 120,
                 },
                 integer: true,
             }),

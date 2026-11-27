@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: UserGameSettings = {
             moveNebulas: "enabled",
             nebulaMovementSpeed: 1.0,
             starsOpacity: 1.0,
-            starDensity: 10,
+            starDensity: 30,
             blendMode: "NORMAL",
             nebulaColour1: "#FF0000",
             nebulaColour2: "#00FF00",

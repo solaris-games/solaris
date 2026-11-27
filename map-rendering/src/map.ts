@@ -656,7 +656,10 @@ export class Map {
         this.drawWormHoles();
         this.drawPlayerNames();
 
+        this.backgroundContainer.removeChildren();
         this.background = new Background(game, userSettings, this.context);
+        this.backgroundContainer.addChild(this.background.container);
+        this.backgroundContainer.addChild(this.background.starContainer);
         this.background.draw();
 
         this.waypoints.update(game, this.context, userSettings);
