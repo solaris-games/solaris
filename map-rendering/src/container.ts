@@ -2,7 +2,7 @@ import { Viewport } from "pixi-viewport";
 import Map from "./map";
 import helpers from "./helpers";
 import textureService, { type TextureUrls } from "./texture";
-import { Application, isWebGLSupported, Ticker, ResizePlugin } from "pixi.js";
+import { Application, isWebGLSupported, Ticker } from "pixi.js";
 import {
     DEFAULT_SETTINGS,
     DistanceService,
@@ -286,16 +286,7 @@ export class GameContainer {
     }
 
     _setupViewport() {
-        const game = this.game;
-        this.starFieldLeft = helpers.calculateMinStarX(game) - 1500;
-        this.starFieldRight = helpers.calculateMaxStarX(game) + 1500;
-        this.starFieldTop = helpers.calculateMinStarY(game) - 750;
-        this.starFieldBottom = helpers.calculateMaxStarY(game) + 750;
-
-        const maxWidth =
-            2 * Math.abs(this.starFieldLeft) + Math.abs(this.starFieldRight);
-        const maxHeight =
-            2 * Math.abs(this.starFieldBottom) + Math.abs(this.starFieldTop);
+        this._updateStarFieldBounds();
 
         // activate plugins
         this.viewport
@@ -306,18 +297,71 @@ export class GameContainer {
                 smooth: 5,
             })
             .decelerate({ friction: 0.9 })
-            .clampZoom({
-                minWidth: 50,
-                minHeight: 50,
-                maxWidth,
-                maxHeight,
-            });
+            .clampZoom(this._calculateZoomScales());
 
         this.viewport.on("zoomed-end", this.map.onZoomed.bind(this.map));
         this.viewport.on(
             "pointerdown",
             this.map.onViewportPointerDown.bind(this.map),
         );
+    }
+
+    // Computes the bounding box of the whole map from the actual star and
+    // carrier locations. Star coordinates carry no guarantee about where the
+    // galaxy sits (it may be offset from the origin), so everything is
+    // derived from min/max locations only.
+    _updateStarFieldBounds() {
+        const game = this.game;
+
+        let minX = helpers.calculateMinStarX(game);
+        let minY = helpers.calculateMinStarY(game);
+        let maxX = helpers.calculateMaxStarX(game);
+        let maxY = helpers.calculateMaxStarY(game);
+
+        // only use carrier bounds if carriers exist
+        if (game.galaxy.carriers.length) {
+            minX = Math.min(minX, helpers.calculateMinCarrierX(game));
+            minY = Math.min(minY, helpers.calculateMinCarrierY(game));
+            maxX = Math.max(maxX, helpers.calculateMaxCarrierX(game));
+            maxY = Math.max(maxY, helpers.calculateMaxCarrierY(game));
+        }
+
+        this.starFieldLeft = minX - 1500;
+        this.starFieldRight = maxX + 1500;
+        this.starFieldTop = minY - 750;
+        this.starFieldBottom = maxY + 750;
+    }
+
+    get starFieldSpanX() {
+        return this.starFieldRight - this.starFieldLeft;
+    }
+
+    get starFieldSpanY() {
+        return this.starFieldBottom - this.starFieldTop;
+    }
+
+    _calculateZoomScales() {
+        return {
+            minScale: Math.min(
+                this.viewport.screenWidth / this.starFieldSpanX,
+                this.viewport.screenHeight / this.starFieldSpanY,
+            ),
+            maxScale: Math.min(
+                this.viewport.screenWidth / 50,
+                this.viewport.screenHeight / 50,
+            ),
+        };
+    }
+
+    _updateClampZoom() {
+        const clampZoom = this.viewport.plugins.get("clamp-zoom");
+
+        if (clampZoom) {
+            const { minScale, maxScale } = this._calculateZoomScales();
+            clampZoom.options.minScale = minScale;
+            clampZoom.options.maxScale = maxScale;
+            clampZoom.clamp();
+        }
     }
 
     draw() {
@@ -344,6 +388,9 @@ export class GameContainer {
         }
 
         this.map.reloadGame(game, userSettings);
+
+        this._updateStarFieldBounds();
+        this._updateClampZoom();
     }
 
     _reloadStar(star: Star) {
@@ -370,12 +417,14 @@ export class GameContainer {
     }
 
     _fitGalaxy(x: number | undefined, y: number | undefined) {
-        x = x || 0;
-        y = y || 0;
+        this._updateStarFieldBounds();
 
-        this.viewport.moveCenter(x, y);
-        this.viewport.fitWorld();
-        this.viewport.zoom(this.starFieldRight, true);
+        this.viewport.moveCenter(
+            x ?? helpers.calculateGalaxyCenterX(this.game),
+            y ?? helpers.calculateGalaxyCenterY(this.game),
+        );
+
+        this.viewport.fit(true, this.starFieldSpanX, this.starFieldSpanY);
     }
 
     resize() {
@@ -385,5 +434,7 @@ export class GameContainer {
             Number.MAX_VALUE,
             Number.MAX_VALUE,
         );
+
+        this._updateClampZoom();
     }
 }
