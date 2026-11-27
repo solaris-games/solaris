@@ -6,6 +6,7 @@ import { useGameStore } from "@/stores/game.ts";
 import type { Game } from "@/types/game.ts";
 import { useConfirm } from "@/hooks/confirm.ts";
 import gameHelper from "@/services/gameHelper.ts";
+import { useGameServices } from "@/util/gameServices.ts";
 import { useToast } from "vue-toast-notification";
 import DiplomacyHelper from "@/services/diplomacyHelper.ts";
 import { ally, enemy, neutral } from "@solaris/api-client/diplomacy.ts";
@@ -24,10 +25,36 @@ const httpClient = inject(httpInjectionKey)!;
 const toast = useToast();
 
 const store = useGameStore();
+const services = useGameServices();
 const game = computed<Game>(() => store.game!);
 const confirm = useConfirm();
 
 const userPlayer = computed(() => gameHelper.getUserPlayer(game.value)!);
+
+const userPlayerCycleRewards = computed(() =>
+  services.playerIncomeService.calculatePlayerCreditsEndOfCycleRewards(
+    game.value,
+    userPlayer.value,
+  ),
+);
+
+// if player statistics are known, we use them
+
+const userPlayerCycleIncome = computed(() => {
+  const stats = userPlayer.value.stats;
+  if (stats?.totalEconomy && stats?.totalStars) {
+    return (
+      services.playerIncomeService.calculateEconomyCredits(stats.totalEconomy) +
+      services.playerIncomeService.getBankingReward(
+        game.value,
+        userPlayer.value,
+        stats.totalStars,
+        stats.totalEconomy,
+      )
+    );
+  }
+  return userPlayerCycleRewards.value.creditsTotal;
+});
 
 const getPlayer = (playerId: string) =>
   gameHelper.getPlayerById(game.value, playerId)!;
@@ -38,8 +65,7 @@ const declareAlly = async (diplomaticStatus: DiplomaticStatus<string>) => {
   const playerAlias = getPlayerAlias(diplomaticStatus.playerIdTo);
 
   let allianceFee = 0;
-  const cycleCredits =
-    gameHelper.calculateIncome(game.value, userPlayer.value) || 0;
+  const cycleCredits = userPlayerCycleIncome.value;
 
   if (DiplomacyHelper.isAllianceUpkeepEnabled(game.value)) {
     allianceFee = DiplomacyHelper.getAllianceUpkeepCost(
