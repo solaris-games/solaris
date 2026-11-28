@@ -39,10 +39,6 @@ export class PathManager {
     chunksXlen: number = 0;
     chunksYlen: number = 0;
     chunks: PIXI.Container[][] = [];
-    clampedScaling: boolean = false;
-    baseScale: number = 1;
-    minScale: number = 0;
-    maxScale: number = 0;
 
     constructor(
         distanceService: DistanceService,
@@ -72,7 +68,6 @@ export class PathManager {
     update(game: Game, userSettings: UserGameSettings) {
         this.game = game;
         this.userSettings = userSettings;
-        this._loadSettings();
 
         this.loopedPaths = new Map();
         this.chunksContainer.removeChildren();
@@ -99,14 +94,6 @@ export class PathManager {
                 this.chunksContainer.addChild(this.chunks[x][y]);
             }
         }
-    }
-
-    _loadSettings() {
-        this.clampedScaling =
-            this.userSettings!.map.objectsScaling == "clamped";
-        this.baseScale = 1;
-        this.minScale = this.userSettings!.map.objectsMinimumScale / 4.0;
-        this.maxScale = this.userSettings!.map.objectsMaximumScale / 4.0;
     }
 
     addLoopedPath(
@@ -282,18 +269,21 @@ export class PathManager {
     }
 
     _calculateYScale(zoomPercent: number) {
-        if (!this.clampedScaling) {
-            return this.baseScale;
+        const mapSettings = this.userSettings.map;
+        if (mapSettings.objectsScaling != "clamped") {
+            return 1;
         }
 
         const currentScale = zoomPercent / 100;
-        if (currentScale < this.minScale) {
-            return (1 / currentScale) * this.minScale;
+        const minScale = mapSettings.objectsMinimumScale / 4.0;
+        const maxScale = mapSettings.objectsMaximumScale / 4.0;
+        if (currentScale < minScale) {
+            return (1 / currentScale) * minScale;
         }
-        if (currentScale > this.maxScale) {
-            return (1 / currentScale) * this.maxScale;
+        if (currentScale > maxScale) {
+            return (1 / currentScale) * maxScale;
         }
-        return this.baseScale;
+        return 1;
     }
 
     _createLoopedPathGraphics(
