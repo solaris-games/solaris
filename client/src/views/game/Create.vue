@@ -2440,6 +2440,31 @@
 
         <div
           class="mb-2"
+          v-if="settings.technology.bankingReward === 'standard'"
+        >
+          <label for="bankingRewardEconomyScale" class="col-form-label"
+            >Banking Reward Economy Scale
+            <help-tooltip
+              tooltip="Determines how much the banking reward scales with your total economy (only applies to the Standard banking reward)"
+          /></label>
+          <select
+            class="form-select"
+            id="bankingRewardEconomyScale"
+            v-model="settings.technology.bankingRewardEconomyScale"
+            :disabled="isCreatingGame"
+          >
+            <option
+              v-for="opt in options.technology.bankingRewardEconomyScale"
+              v-bind:key="opt.value"
+              v-bind:value="opt.value"
+            >
+              {{ opt.text }}
+            </option>
+          </select>
+        </div>
+
+        <div
+          class="mb-2"
           v-if="settings.technology.startingTechnologyLevel.experimentation > 0"
         >
           <label for="experimentationDistribution" class="col-form-label"

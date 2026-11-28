@@ -195,6 +195,24 @@ export const GAME_BANKING_REWARDS = ["standard", "legacy"] as const;
 
 export type GameBankingReward = (typeof GAME_BANKING_REWARDS)[number];
 
+export const GAME_BANKING_REWARD_ECONOMY_SCALES = [
+    "low",
+    "medium",
+    "high",
+] as const;
+
+export type GameBankingRewardEconomyScale =
+    (typeof GAME_BANKING_REWARD_ECONOMY_SCALES)[number];
+
+export const GAME_BANKING_REWARD_ECONOMY_SCALE_FACTORS: Record<
+    GameBankingRewardEconomyScale,
+    number
+> = {
+    low: 0.15,
+    medium: 0.3,
+    high: 0.45,
+};
+
 export const GAME_EXPERIMENTATION_DISTRIBUTIONS = [
     "random",
     "current_research",
@@ -418,6 +436,7 @@ export type GameSettingsTechnology = {
         specialists: GameResearchProgression;
     };
     bankingReward: GameBankingReward;
+    bankingRewardEconomyScale: GameBankingRewardEconomyScale;
     experimentationDistribution: GameExperimentationDistribution;
     experimentationReward: GameExperimentationReward;
     specialistTokenReward: GameSpecialistTokenReward;

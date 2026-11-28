@@ -113,6 +113,7 @@
             "specialists": "standard"
         },
         "bankingReward": "standard",
+        "bankingRewardEconomyScale": "low",
         "experimentationDistribution": "random",
         "experimentationReward": "standard",
         "specialistTokenReward": "simplified",

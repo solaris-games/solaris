@@ -919,6 +919,12 @@ const schema = new Schema({
                 enum: ["standard", "legacy"],
                 default: "standard",
             },
+            bankingRewardEconomyScale: {
+                type: Types.String,
+                required: true,
+                enum: ["low", "medium", "high"],
+                default: "low",
+            },
             experimentationDistribution: {
                 type: Types.String,
                 required: true,

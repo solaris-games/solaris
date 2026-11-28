@@ -1,4 +1,7 @@
-import type { Game } from "../types/common/game";
+import {
+    GAME_BANKING_REWARD_ECONOMY_SCALE_FACTORS,
+    type Game,
+} from "../types/common/game";
 import type { Player } from "../types/common/player";
 import type { Star } from "../types/common/star";
 import type { Id } from "../types/id";
@@ -82,10 +85,19 @@ export class PlayerIncomeService<ID extends Id> {
         const multiplier = game.constants.player.bankingCycleRewardMultiplier;
 
         switch (game.settings.technology.bankingReward) {
-            case "standard":
+            case "standard": {
+                // Games created before this setting existed may not have it
+                // stored, so fall back to "low" (the original 0.15 factor).
+                const economyScaleFactor =
+                    GAME_BANKING_REWARD_ECONOMY_SCALE_FACTORS[
+                        game.settings.technology.bankingRewardEconomyScale
+                    ] ?? GAME_BANKING_REWARD_ECONOMY_SCALE_FACTORS.low;
+
                 return Math.round(
-                    banking * multiplier + 0.15 * banking * totalEco,
+                    banking * multiplier +
+                        economyScaleFactor * banking * totalEco,
                 );
+            }
             case "legacy":
                 return banking * multiplier;
         }

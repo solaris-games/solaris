@@ -990,6 +990,20 @@
               :compareValue="compareSettings.technology.bankingReward"
             />
             <game-setting-value
+              v-if="game.settings.technology.bankingReward === 'standard'"
+              title="Banking Reward Economy Scale"
+              tooltip="Determines how much the banking reward scales with your total economy (only applies to the Standard banking reward)"
+              :valueText="
+                getFriendlyText(
+                  game.settings.technology.bankingRewardEconomyScale,
+                )
+              "
+              :value="game.settings.technology.bankingRewardEconomyScale"
+              :compareValue="
+                compareSettings.technology.bankingRewardEconomyScale
+              "
+            />
+            <game-setting-value
               v-if="
                 game.settings.technology.startingTechnologyLevel
                   .experimentation > 0

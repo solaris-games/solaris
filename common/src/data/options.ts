@@ -743,6 +743,20 @@ export const GAME_CREATION_OPTIONS = {
                 text: "Legacy",
             },
         ],
+        bankingRewardEconomyScale: [
+            {
+                value: "low",
+                text: "Low (x0.15 per economy)",
+            },
+            {
+                value: "medium",
+                text: "Medium (x0.3 per economy)",
+            },
+            {
+                value: "high",
+                text: "High (x0.45 per economy)",
+            },
+        ],
         experimentationDistribution: [
             {
                 value: "random",

@@ -24,6 +24,7 @@ import {
     GAME_ALLIANCE_UPKEEP_COST,
     GAME_AWARD_RANK_TO,
     GAME_BANKING_REWARDS,
+    GAME_BANKING_REWARD_ECONOMY_SCALES,
     GAME_CARRIER_COST,
     GAME_CARRIER_UPKEEP_COST,
     GAME_DARK_GALAXY_MODES,
@@ -51,6 +52,7 @@ import {
     GameAllianceUpkeepCost,
     GameAwardRankTo,
     GameBankingReward,
+    GameBankingRewardEconomyScale,
     GameCarrierCost,
     GameCarrierUpkeepCost,
     GameDarkGalaxyMode,
@@ -472,6 +474,13 @@ const parseGameSettingsTechnology: Validator<GameSettingsTechnology> = object({
     }),
     bankingReward: stringEnumeration<GameBankingReward, GameBankingReward[]>(
         GAME_BANKING_REWARDS,
+    ),
+    bankingRewardEconomyScale: withDefault(
+        "low",
+        stringEnumeration<
+            GameBankingRewardEconomyScale,
+            GameBankingRewardEconomyScale[]
+        >(GAME_BANKING_REWARD_ECONOMY_SCALES),
     ),
     experimentationDistribution: stringEnumeration<
         GameExperimentationDistribution,

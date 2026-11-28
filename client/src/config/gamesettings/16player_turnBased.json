@@ -118,6 +118,7 @@
         },
         "experimentationDistribution": "random",
         "bankingReward": "standard",
+        "bankingRewardEconomyScale": "low",
         "experimentationReward": "experimental",
         "specialistTokenReward": "dependsOnStarCount",
         "researchCostProgressions": {
