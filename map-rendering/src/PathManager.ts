@@ -194,7 +194,6 @@ export class PathManager {
             path = this._createLoopedPathGraphics(mapObject, star, colour);
         } else {
             path = this._createSolidPathGraphics(
-                lineAlpha,
                 lineWidth,
                 mapObject,
                 star,
@@ -241,15 +240,7 @@ export class PathManager {
     }
 
     setScale(zoomPercent: number, viewport, zoomChanging: boolean) {
-        let yscale = this.baseScale;
-        if (this.clampedScaling) {
-            let currentScale = zoomPercent / 100;
-            if (currentScale < this.minScale) {
-                yscale = (1 / currentScale) * this.minScale;
-            } else if (currentScale > this.maxScale) {
-                yscale = (1 / currentScale) * this.maxScale;
-            }
-        }
+        const yscale = this._calculateYScale(zoomPercent);
 
         if (zoomChanging) {
             for (let path of this.chunklessContainer!.children) {
@@ -291,17 +282,23 @@ export class PathManager {
         }
     }
 
-    _updatePathScale(path) {
-        let yscale = this.baseScale;
-        if (this.clampedScaling) {
-            let currentScale = this.zoomPercent / 100;
-            if (currentScale < this.minScale) {
-                yscale = (1 / currentScale) * this.minScale;
-            } else if (currentScale > this.maxScale) {
-                yscale = (1 / currentScale) * this.maxScale;
-            }
+    _updatePathScale(path: GraphicsWithChunk) {
+        path.scale.y = this._calculateYScale(this.zoomPercent);
+    }
+
+    _calculateYScale(zoomPercent: number) {
+        if (!this.clampedScaling) {
+            return this.baseScale;
         }
-        path.scale.y = yscale;
+
+        const currentScale = zoomPercent / 100;
+        if (currentScale < this.minScale) {
+            return (1 / currentScale) * this.minScale;
+        }
+        if (currentScale > this.maxScale) {
+            return (1 / currentScale) * this.maxScale;
+        }
+        return this.baseScale;
     }
 
     _createLoopedPathGraphics(
@@ -310,12 +307,10 @@ export class PathManager {
         pathColour: string,
     ) {
         const PATH_WIDTH = 0.5 * this.userSettings!.map.carrierPathWidth;
-        const lineAlpha = 0.3;
         const lineWidth = PATH_WIDTH;
 
         if (this.userSettings!.map.carrierLoopStyle == "solid") {
             return this._createSolidPathGraphics(
-                lineAlpha,
                 lineWidth / 3.0,
                 objectA,
                 objectB,
@@ -323,7 +318,6 @@ export class PathManager {
             );
         } else {
             return this._createDashedPathGraphics(
-                lineAlpha,
                 lineWidth,
                 objectA,
                 objectB,
@@ -332,8 +326,23 @@ export class PathManager {
         }
     }
 
+    _fillSegment(
+        path: PIXI.Graphics,
+        x0: number,
+        x1: number,
+        lineWidth: number,
+        pathColour: string,
+    ) {
+        path.moveTo(x0, lineWidth);
+        path.lineTo(x0, -lineWidth);
+        path.lineTo(x1, -lineWidth);
+        path.lineTo(x1, lineWidth);
+        path.fill({
+            color: pathColour,
+        });
+    }
+
     _createDashedPathGraphics(
-        lineAlpha: number,
         lineWidth: number,
         objectA: MapObjectData<string>,
         objectB: MapObjectData<string>,
@@ -353,50 +362,38 @@ export class PathManager {
             pointB,
         );
 
-        const dashCount = Math.floor(pathLength / (DASH_LENGTH + VOID_LENGTH));
-        const endpointsLength =
-            pathLength - dashCount * (DASH_LENGTH + VOID_LENGTH);
+        const dashCount = Math.floor(pathLength / COMBINED_LENGTH);
+        const endpointsLength = pathLength - dashCount * COMBINED_LENGTH;
 
         const initialX = endpointsLength / 2.0 + VOID_LENGTH / 2.0;
         const path = new PIXI.Graphics() as GraphicsWithChunk;
 
-        path.moveTo(0, lineWidth);
-        path.lineTo(0, -lineWidth);
-        path.lineTo(Math.max(initialX - VOID_LENGTH, 0), -lineWidth);
-        path.lineTo(Math.max(initialX - VOID_LENGTH, 0), lineWidth);
-        path.fill({
-            color: pathColour,
-        });
+        // Start cap, from the origin to the first dash.
+        this._fillSegment(
+            path,
+            0,
+            Math.max(initialX - VOID_LENGTH, 0),
+            lineWidth,
+            pathColour,
+        );
 
-        for (let i = 0; i < dashCount; i++) {
-            path.moveTo(initialX + i * COMBINED_LENGTH, lineWidth);
-            path.lineTo(initialX + i * COMBINED_LENGTH, -lineWidth);
-            path.lineTo(
-                initialX + i * COMBINED_LENGTH + DASH_LENGTH,
-                -lineWidth,
-            );
-            path.lineTo(
-                initialX + i * COMBINED_LENGTH + DASH_LENGTH,
+        for (let i = 0; i < dashCount; i += 1) {
+            const dashStart = initialX + i * COMBINED_LENGTH;
+            this._fillSegment(
+                path,
+                dashStart,
+                dashStart + DASH_LENGTH,
                 lineWidth,
+                pathColour,
             );
-            path.fill({
-                color: pathColour,
-            });
         }
 
-        path.moveTo(
-            Math.min(initialX + dashCount * COMBINED_LENGTH, pathLength),
-            lineWidth,
+        // End cap, from the last dash to the end of the path.
+        const endStart = Math.min(
+            initialX + dashCount * COMBINED_LENGTH,
+            pathLength,
         );
-        path.lineTo(
-            Math.min(initialX + dashCount * COMBINED_LENGTH, pathLength),
-            -lineWidth,
-        );
-        path.lineTo(pathLength, -lineWidth);
-        path.lineTo(pathLength, lineWidth);
-        path.fill({
-            color: pathColour,
-        });
+        this._fillSegment(path, endStart, pathLength, lineWidth, pathColour);
 
         path.rotation = Math.atan2(pointB.y - pointA.y, pointB.x - pointA.x);
         path.position = pointA;
@@ -406,7 +403,6 @@ export class PathManager {
     }
 
     _createSolidPathGraphics(
-        lineAlpha: number,
         lineWidth: number,
         objectA: MapObjectData<string>,
         objectB: MapObjectData<string>,
@@ -420,13 +416,7 @@ export class PathManager {
         );
 
         const path = new PIXI.Graphics() as GraphicsWithChunk;
-        path.moveTo(0, lineWidth);
-        path.lineTo(0, -lineWidth);
-        path.lineTo(pathLength, -lineWidth);
-        path.lineTo(pathLength, lineWidth);
-        path.fill({
-            color: pathColour,
-        });
+        this._fillSegment(path, 0, pathLength, lineWidth, pathColour);
         path.rotation = Math.atan2(pointB.y - pointA.y, pointB.x - pointA.x);
         path.position = pointA;
 
