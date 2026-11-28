@@ -11,7 +11,7 @@ import type { Game, Carrier as CarrierData, Star } from "./types/game";
 import type Carrier from "./carrier";
 import type { MapObject } from "./mapObject";
 
-export interface GraphicsWithChunk extends PIXI.Graphics {
+interface GraphicsWithChunk extends PIXI.Graphics {
     chunk: PIXI.Container;
 }
 
@@ -30,6 +30,8 @@ export class PathManager {
     game: Game;
     userSettings: UserGameSettings;
     loopedPaths: Map<string, LoopedPath> = new Map();
+    uniquePaths: Map<string, GraphicsWithChunk> = new Map();
+    uniquePathCounters: Map<string, number> = new Map();
     chunklessContainer: PIXI.Container;
     chunksContainer: PIXI.Container;
     firstChunkX: number = 0;
@@ -70,6 +72,8 @@ export class PathManager {
         this.userSettings = userSettings;
 
         this.loopedPaths = new Map();
+        this.uniquePaths = new Map();
+        this.uniquePathCounters = new Map();
         this.chunksContainer.removeChildren();
         this.chunklessContainer.removeChildren();
 
@@ -162,17 +166,18 @@ export class PathManager {
     addUniquePath(
         mapObject: MapObjectData<string>,
         star: Star,
-        looped: boolean,
+        loopStyle: boolean,
         colour: string,
-    ) {
-        const PATH_WIDTH = 0.5 * this.userSettings!.map.carrierPathWidth;
+        carrierMapObject: Carrier,
+    ): string {
+        const pathWidth = 0.5 * this.userSettings!.map.carrierPathWidth;
         const objectAlpha =
-            helpers.calculateDepthModifier(this.userSettings, mapObject._id) /
-            2;
-        const lineAlpha = looped ? objectAlpha / 2 : objectAlpha;
-        const lineWidth = PATH_WIDTH;
+            helpers.calculateDepthModifier(this.userSettings, mapObject._id) *
+            0.5;
+        const lineAlpha = loopStyle ? objectAlpha * 0.5 : objectAlpha;
+        const lineWidth = pathWidth;
         let path: GraphicsWithChunk;
-        if (looped) {
+        if (loopStyle) {
             path = this._createLoopedPathGraphics(mapObject, star, colour);
         } else {
             path = this._createSolidPathGraphics(
@@ -183,15 +188,29 @@ export class PathManager {
             );
         }
         path.alpha = lineAlpha;
-        return path;
+
+        // The endpoint pair alone is not unique: a carrier can manually
+        // loop (e.g. A→B→A), so disambiguate with a per-carrier counter.
+        const carrierID = carrierMapObject.data._id;
+        const counter = (this.uniquePathCounters.get(carrierID) ?? 0) + 1;
+        this.uniquePathCounters.set(carrierID, counter);
+        const pathID = `${carrierID}:${this._pathID(mapObject, star)}:${counter}`;
+        this.uniquePaths.set(pathID, path);
+        return pathID;
     }
 
-    removeUniquePath(path: GraphicsWithChunk) {
+    removeUniquePath(pathID: string) {
+        const path = this.uniquePaths.get(pathID);
+        if (!path) {
+            return;
+        }
+
         if (path.chunk) {
             path.chunk.removeChild(path);
         } else {
             this.chunklessContainer!.removeChild(path);
         }
+        this.uniquePaths.delete(pathID);
     }
 
     addPathToChunk(

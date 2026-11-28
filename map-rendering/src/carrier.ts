@@ -24,7 +24,6 @@ import type {
 import type { DrawingContext } from "./container";
 import type { MapObject } from "./mapObject";
 import { EventEmitter } from "./eventEmitter";
-import type { GraphicsWithChunk } from "./PathManager";
 import { isVisible } from "./util/zoom";
 
 export type CarrierClickEvent = {
@@ -58,7 +57,7 @@ export class Carrier
     shipsText: BitmapText | null = null;
     pathManager: PathManager;
     loopedPaths: Array<[MapObjectData<string>, MapObjectData<string>]>;
-    uniquePaths: Array<GraphicsWithChunk>;
+    uniquePaths: Array<string>;
     isMouseOver: boolean;
     zoomPercent: number;
     userSettings: UserGameSettings;
@@ -317,8 +316,8 @@ export class Carrier
     }
 
     clearPaths() {
-        for (let path of this.uniquePaths) {
-            this.pathManager.removeUniquePath(path);
+        for (const pathID of this.uniquePaths) {
+            this.pathManager.removeUniquePath(pathID);
         }
         for (const [objectA, objectB] of this.loopedPaths) {
             this.pathManager.removeLoopedPath(objectA, objectB, this.data);
@@ -367,6 +366,7 @@ export class Carrier
                             star,
                             true,
                             this.colour!,
+                            this,
                         ),
                     );
                 } else {
@@ -380,6 +380,7 @@ export class Carrier
                         star,
                         false,
                         this.colour!,
+                        this,
                     ),
                 );
             }
