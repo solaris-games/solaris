@@ -57,7 +57,7 @@ export class Carrier
     scuttledGraphics: Graphics;
     shipsText: BitmapText | null = null;
     pathManager: PathManager;
-    sharedPathsIDs: Array<string>;
+    loopedPaths: Array<[MapObjectData<string>, MapObjectData<string>]>;
     uniquePaths: Array<GraphicsWithChunk>;
     isMouseOver: boolean;
     zoomPercent: number;
@@ -108,8 +108,8 @@ export class Carrier
         this.container.on("mouseout", this.onMouseOut.bind(this));
 
         this.pathManager = pathManager;
-        this.sharedPathsIDs = Array();
-        this.uniquePaths = Array();
+        this.loopedPaths = [];
+        this.uniquePaths = [];
 
         this.isMouseOver = false;
         this.zoomPercent = 100;
@@ -320,11 +320,11 @@ export class Carrier
         for (let path of this.uniquePaths) {
             this.pathManager.removeUniquePath(path);
         }
-        for (let pathID of this.sharedPathsIDs) {
-            this.pathManager.removeSharedPath(pathID, this.data);
+        for (const [objectA, objectB] of this.loopedPaths) {
+            this.pathManager.removeLoopedPath(objectA, objectB, this.data);
         }
-        this.uniquePaths = Array();
-        this.sharedPathsIDs = Array();
+        this.uniquePaths = [];
+        this.loopedPaths = [];
     }
 
     _isSourceLastDestination() {
@@ -370,9 +370,8 @@ export class Carrier
                         ),
                     );
                 } else {
-                    this.sharedPathsIDs.push(
-                        this.pathManager.addSharedPath(lastPoint, star, this),
-                    );
+                    this.pathManager.addLoopedPath(lastPoint, star, this);
+                    this.loopedPaths.push([lastPoint, star]);
                 }
             } else {
                 this.uniquePaths.push(
@@ -399,9 +398,8 @@ export class Carrier
                     (s) => s._id === this.data!.waypoints[0].destination,
                 );
                 if (firstPoint && lastPoint && firstPoint !== lastPoint) {
-                    this.sharedPathsIDs.push(
-                        this.pathManager.addSharedPath(star, firstPoint, this),
-                    );
+                    this.pathManager.addLoopedPath(star, firstPoint, this);
+                    this.loopedPaths.push([star, firstPoint]);
                 }
             }
         }

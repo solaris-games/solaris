@@ -1,6 +1,6 @@
 import * as PIXI from "pixi.js";
 import helpers from "./helpers";
-import type { Map } from "./map";
+import type { Map as GameMap } from "./map";
 import {
     type UserGameSettings,
     type MapObject as MapObjectData,
@@ -15,7 +15,7 @@ export interface GraphicsWithChunk extends PIXI.Graphics {
     chunk: PIXI.Container;
 }
 
-export type Path = {
+export type LoopedPath = {
     id: string;
     carriers: CarrierData[];
     graphics: GraphicsWithChunk;
@@ -23,13 +23,13 @@ export type Path = {
 
 export class PathManager {
     distanceService: DistanceService;
-    map: Map;
+    map: GameMap;
     zoomPercent: number;
     container: PIXI.Container;
     chunkSize: number;
     game: Game;
     userSettings: UserGameSettings;
-    paths: Path[] = [];
+    loopedPaths: Map<string, LoopedPath> = new Map();
     chunklessContainer: PIXI.Container;
     chunksContainer: PIXI.Container;
     firstChunkX: number = 0;
@@ -48,7 +48,7 @@ export class PathManager {
         distanceService: DistanceService,
         game: Game,
         userSettings: UserGameSettings,
-        map: Map,
+        map: GameMap,
     ) {
         this.distanceService = distanceService;
         this.map = map;
@@ -74,16 +74,7 @@ export class PathManager {
         this.userSettings = userSettings;
         this._loadSettings();
 
-        this.paths = Array();
-        /*
-         * each managed path is the following dictionary:
-         * {
-         *  id = string
-         *  carriers: array of carrier mapObject
-         *  graphics: PIXI.Graphics
-         * }
-         *
-         */
+        this.loopedPaths = new Map();
         this.chunksContainer.removeChildren();
         this.chunklessContainer.removeChildren();
 
@@ -118,62 +109,66 @@ export class PathManager {
         this.maxScale = this.userSettings!.map.objectsMaximumScale / 4.0;
     }
 
-    addSharedPath(
+    addLoopedPath(
         objectA: MapObjectData<string>,
         objectB: MapObjectData<string>,
         carrierMapObject: Carrier,
     ) {
-        const mapObjects = [objectA, objectB];
-        let objectAlpha =
+        const objectAlpha =
             helpers.calculateDepthModifiers(this.userSettings, [
                 objectA._id,
                 objectB._id,
             ]) / 2;
 
-        this._orderObjects(mapObjects);
+        const mapObjects =
+            objectA._id > objectB._id ? [objectA, objectB] : [objectB, objectA];
+        const pathID = mapObjects[0]._id + mapObjects[1]._id;
 
-        let pathID = mapObjects[0]._id + mapObjects[1]._id;
-        let path = this._findPath(pathID);
+        let path = this.loopedPaths.get(pathID);
         if (!path) {
             path = {
                 id: pathID,
-                carriers: Array(),
+                carriers: [],
                 graphics: this._createLoopedPathGraphics(
                     mapObjects[0],
                     mapObjects[1],
                     carrierMapObject.colour!,
                 ),
             };
-            this.paths.push(path);
+            this.loopedPaths.set(pathID, path);
         }
         if (!this._pathContainsCarrier(carrierMapObject, path)) {
             path.carriers.push(carrierMapObject.data);
         }
 
         path.graphics.alpha = objectAlpha + path.carriers.length * 0.1;
-        return pathID;
     }
 
-    removeSharedPath(pathID: string, carrier: CarrierData) {
-        let path = this._findPath(pathID);
-        if (path) {
-            let pathGraphics = path.graphics;
-            let carrierIndex = path.carriers.indexOf(carrier);
-            if (carrierIndex >= 0) {
-                path.carriers.splice(path.carriers.indexOf(carrier), 1);
+    removeLoopedPath(
+        objectA: MapObjectData<string>,
+        objectB: MapObjectData<string>,
+        carrier: CarrierData,
+    ) {
+        const path = this.loopedPaths.get(this._pathID(objectA, objectB));
+        if (!path) {
+            return;
+        }
+
+        const pathGraphics = path.graphics;
+        const carrierIndex = path.carriers.indexOf(carrier);
+        if (carrierIndex >= 0) {
+            path.carriers.splice(carrierIndex, 1);
+        }
+        path.graphics.alpha =
+            helpers.calculateDepthModifier(this.userSettings, carrier._id) / 2 +
+            path.carriers.length * 0.1;
+        if (path.carriers.length === 0) {
+            if (pathGraphics.chunk) {
+                pathGraphics.chunk.removeChild(pathGraphics);
+            } else {
+                this.chunklessContainer!.removeChild(pathGraphics);
             }
-            path.graphics.alpha =
-                helpers.calculateDepthModifier(this.userSettings, carrier._id) /
-                    2 +
-                path.carriers.length * 0.1;
-            if (path.carriers.length === 0) {
-                if (pathGraphics.chunk) {
-                    pathGraphics.chunk.removeChild(pathGraphics);
-                } else {
-                    this.chunklessContainer!.removeChild(pathGraphics);
-                }
-                this.paths.splice(this.paths.indexOf(path), 1);
-            }
+            this.loopedPaths.delete(path.id);
         }
     }
 
@@ -424,20 +419,14 @@ export class PathManager {
         return path;
     }
 
-    _orderObjects(mapObjects: MapObjectData<string>[]) {
-        if (mapObjects[1]._id > mapObjects[0]._id) {
-            let firstMapObject = mapObjects[0];
-            mapObjects[0] = mapObjects[1];
-            mapObjects[1] = firstMapObject;
-        }
-    }
-
-    _pathContainsCarrier(carrierMapObject: MapObject, path: Path) {
+    _pathContainsCarrier(carrierMapObject: MapObject, path: LoopedPath) {
         return path.carriers.find((c) => c._id === carrierMapObject.data._id);
     }
 
-    _findPath(pathID: string) {
-        return this.paths.find((p) => p.id === pathID);
+    _pathID(objectA: MapObjectData<string>, objectB: MapObjectData<string>) {
+        return objectA._id > objectB._id
+            ? objectA._id + objectB._id
+            : objectB._id + objectA._id;
     }
 }
 
