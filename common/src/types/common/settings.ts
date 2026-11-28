@@ -8,6 +8,8 @@ export type SettingCarrierLoopType = "solid" | "dashed";
 export type SettingTerritoryStyle = "disabled" | "marching-square" | "voronoi";
 export type SettingObjectScaling = "default" | "clamped";
 export type SettingBlendMode = "ADD" | "NORMAL";
+export type SettingCarrierDirectionIndicator =
+    "disabled" | "highlighted" | "always";
 
 export type MapZoomLevels = {
     territories: number;
@@ -40,6 +42,7 @@ export type UserGameSettings = {
     map: {
         naturalResources: SettingNaturalResources;
         carrierLoopStyle: SettingCarrierLoopType;
+        carrierDirectionIndicator: SettingCarrierDirectionIndicator;
         carrierPathWidth: number;
         carrierPathDashLength: number;
         territoryStyle: SettingTerritoryStyle;

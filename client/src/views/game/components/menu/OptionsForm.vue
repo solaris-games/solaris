@@ -381,6 +381,26 @@
             />
           </div>
         </div>
+
+        <div class="row pt-1 pb-1">
+          <label
+            for="carrier-direction-indicator"
+            class="col-12 col-sm-6 col-form-label"
+            >Direction Indicator</label
+          >
+          <div class="col-12 col-sm-6">
+            <select
+              class="form-select"
+              id="carrier-direction-indicator"
+              v-model="settings.map.carrierDirectionIndicator"
+              :disabled="isSavingSettings"
+            >
+              <option value="disabled">Disabled</option>
+              <option value="highlighted">Highlighted</option>
+              <option value="always">Always</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="mb-1 pb-1">

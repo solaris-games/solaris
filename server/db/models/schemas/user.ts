@@ -119,6 +119,12 @@ const schema = new Schema({
                 enum: ["solid", "dashed"],
                 default: "dashed",
             },
+            carrierDirectionIndicator: {
+                type: Types.String,
+                required: false,
+                enum: ["disabled", "highlighted", "always"],
+                default: "highlighted",
+            },
             carrierPathWidth: {
                 type: Types.Number,
                 required: false,

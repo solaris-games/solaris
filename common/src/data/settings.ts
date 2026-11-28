@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: UserGameSettings = {
     map: {
         naturalResources: "single-ring",
         carrierLoopStyle: "dashed",
+        carrierDirectionIndicator: "highlighted",
         carrierPathWidth: 1,
         carrierPathDashLength: 6,
         territoryStyle: "marching-square",

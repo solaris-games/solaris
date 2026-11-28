@@ -5,6 +5,7 @@ import {
     number,
     numberAdv,
     SettingBlendMode,
+    SettingCarrierDirectionIndicator,
     SettingCarrierLoopType,
     SettingNaturalResources,
     SettingObjectScaling,
@@ -163,6 +164,10 @@ export const parseUpdateSettingsRequest: Validator<UserGameSettings> = object({
             SettingCarrierLoopType,
             SettingCarrierLoopType[]
         >(["solid", "dashed"]),
+        carrierDirectionIndicator: stringEnumeration<
+            SettingCarrierDirectionIndicator,
+            SettingCarrierDirectionIndicator[]
+        >(["disabled", "highlighted", "always"]),
         carrierPathWidth: numberAdv({
             sign: "positive",
         }),
