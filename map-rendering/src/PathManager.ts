@@ -10,6 +10,7 @@ import {
 import type { Game, Carrier as CarrierData, Star } from "./types/game";
 import type Carrier from "./carrier";
 import type { MapObject } from "./mapObject";
+import { Viewport } from "pixi-viewport";
 
 interface GraphicsWithChunk extends PIXI.Graphics {
     chunk: PIXI.Container;
@@ -30,8 +31,10 @@ export class PathManager {
     game: Game;
     userSettings: UserGameSettings;
     loopedPaths: Map<string, LoopedPath> = new Map();
-    uniquePaths: Map<string, GraphicsWithChunk> = new Map();
-    uniquePathCounters: Map<string, number> = new Map();
+    paths: Map<string, GraphicsWithChunk> = new Map();
+    pathCounters: Map<string, number> = new Map();
+    highlightedPaths: Map<string, GraphicsWithChunk> = new Map();
+    highlightedContainer: PIXI.Container;
     chunklessContainer: PIXI.Container;
     chunksContainer: PIXI.Container;
     firstChunkX: number = 0;
@@ -61,8 +64,10 @@ export class PathManager {
 
         this.chunksContainer = new PIXI.Container();
         this.chunklessContainer = new PIXI.Container();
+        this.highlightedContainer = new PIXI.Container();
         this.container.addChild(this.chunklessContainer);
         this.container.addChild(this.chunksContainer);
+        this.container.addChild(this.highlightedContainer);
 
         this.update(game, userSettings);
     }
@@ -72,10 +77,12 @@ export class PathManager {
         this.userSettings = userSettings;
 
         this.loopedPaths = new Map();
-        this.uniquePaths = new Map();
-        this.uniquePathCounters = new Map();
+        this.paths = new Map();
+        this.pathCounters = new Map();
+        this.highlightedPaths = new Map();
         this.chunksContainer.removeChildren();
         this.chunklessContainer.removeChildren();
+        this.highlightedContainer.removeChildren();
 
         const minX = helpers.calculateMinStarX(this.game);
         const minY = helpers.calculateMinStarY(this.game);
@@ -163,7 +170,7 @@ export class PathManager {
         }
     }
 
-    addUniquePath(
+    addPath(
         mapObject: MapObjectData<string>,
         star: Star,
         loopStyle: boolean,
@@ -189,18 +196,16 @@ export class PathManager {
         }
         path.alpha = lineAlpha;
 
-        // The endpoint pair alone is not unique: a carrier can manually
-        // loop (e.g. A→B→A), so disambiguate with a per-carrier counter.
         const carrierID = carrierMapObject.data._id;
-        const counter = (this.uniquePathCounters.get(carrierID) ?? 0) + 1;
-        this.uniquePathCounters.set(carrierID, counter);
+        const counter = (this.pathCounters.get(carrierID) ?? 0) + 1;
+        this.pathCounters.set(carrierID, counter);
         const pathID = `${carrierID}:${this._pathID(mapObject, star)}:${counter}`;
-        this.uniquePaths.set(pathID, path);
+        this.paths.set(pathID, path);
         return pathID;
     }
 
-    removeUniquePath(pathID: string) {
-        const path = this.uniquePaths.get(pathID);
+    removePath(pathID: string) {
+        const path = this.paths.get(pathID);
         if (!path) {
             return;
         }
@@ -210,7 +215,57 @@ export class PathManager {
         } else {
             this.chunklessContainer!.removeChild(path);
         }
-        this.uniquePaths.delete(pathID);
+        this.paths.delete(pathID);
+    }
+
+    addHighlightedPath(carrier: CarrierData): string {
+        const pathID = carrier._id;
+        if (this.highlightedPaths.has(pathID)) {
+            this.removeHighlightedPath(pathID);
+        }
+
+        if (!carrier.waypoints.length) {
+            return pathID;
+        }
+
+        // Draw a line from the carrier's location to each destination
+        // along the waypoints.
+        const graphics = new PIXI.Graphics() as GraphicsWithChunk;
+        graphics.moveTo(carrier.location.x, carrier.location.y);
+        for (const waypoint of carrier.waypoints) {
+            const star = this.game.galaxy.stars.find(
+                (s) => s._id === waypoint.destination,
+            );
+            if (!star) {
+                break;
+            }
+            graphics.lineTo(star.location.x, star.location.y);
+        }
+        graphics.stroke({
+            width: 1,
+            color: 0xffffff,
+            alpha: 0.8,
+        });
+
+        this.highlightedContainer.addChild(graphics);
+        this.highlightedPaths.set(pathID, graphics);
+        return pathID;
+    }
+
+    removeHighlightedPath(pathID: string) {
+        const path = this.highlightedPaths.get(pathID);
+        if (!path) {
+            return;
+        }
+
+        this.highlightedContainer.removeChild(path);
+        this.highlightedPaths.delete(pathID);
+    }
+
+    removeAllHighlightedPaths() {
+        for (const pathID of this.highlightedPaths.keys()) {
+            this.removeHighlightedPath(pathID);
+        }
     }
 
     addPathToChunk(
@@ -235,12 +290,12 @@ export class PathManager {
         this._updatePathScale(pathGraphics);
     }
 
-    onTick(zoomPercent: number, viewport, zoomChanging: boolean) {
-        this.setScale(zoomPercent, viewport, zoomChanging);
+    onTick(zoomPercent: number, viewport: Viewport, zoomChanging: boolean) {
+        this._setScale(zoomPercent, viewport, zoomChanging);
         this.zoomPercent = zoomPercent;
     }
 
-    setScale(zoomPercent: number, viewport, zoomChanging: boolean) {
+    _setScale(zoomPercent: number, viewport: Viewport, zoomChanging: boolean) {
         const yscale = this._calculateYScale(zoomPercent);
 
         if (zoomChanging) {
@@ -250,11 +305,11 @@ export class PathManager {
         }
 
         //chunk culling
-        let firstX = Math.floor(viewport.left / this.chunkSize);
-        let firstY = Math.floor(viewport.top / this.chunkSize);
+        const firstX = Math.floor(viewport.left / this.chunkSize);
+        const firstY = Math.floor(viewport.top / this.chunkSize);
 
-        let lastX = Math.floor(viewport.right / this.chunkSize);
-        let lastY = Math.floor(viewport.bottom / this.chunkSize);
+        const lastX = Math.floor(viewport.right / this.chunkSize);
+        const lastY = Math.floor(viewport.bottom / this.chunkSize);
 
         for (let ix = 0; ix < this.chunksXlen; ix += 1) {
             for (let iy = 0; iy < this.chunksYlen; iy += 1) {

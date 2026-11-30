@@ -8,6 +8,7 @@ import type {
 import type { DrawingContext } from "./container";
 import type { TempWaypoint } from "./types/waypoint";
 import { createStarHighlight } from "./highlight";
+import type PathManager from "./PathManager";
 import {
     DistanceService,
     type Location,
@@ -33,6 +34,7 @@ class Waypoints extends EventEmitter<keyof Events, Events> {
     pathfindingService: PathfindingService<string>;
     distanceService: DistanceService;
     technologyService: TechnologyService;
+    pathManager: PathManager;
 
     constructor(
         distanceService: DistanceService,
@@ -41,12 +43,14 @@ class Waypoints extends EventEmitter<keyof Events, Events> {
         game: Game,
         context: DrawingContext,
         settings: UserGameSettings,
+        pathManager: PathManager,
     ) {
         super();
 
         this.distanceService = distanceService;
         this.technologyService = technologyService;
         this.pathfindingService = pathfindingService;
+        this.pathManager = pathManager;
         this.container = new PIXI.Container();
         this.game = game;
         this.context = context;
@@ -65,19 +69,13 @@ class Waypoints extends EventEmitter<keyof Events, Events> {
         this.container.removeChildren();
     }
 
-    drawPath(carrier: CarrierData) {
-        this.clear();
-        this.carrier = carrier;
-        this._drawPaths();
-    }
-
     drawWaypointMode(carrier: CarrierData) {
         this.clear();
         this.carrier = carrier;
         this._drawHyperspaceRange();
         this._drawLastWaypoint();
         this._drawNextWaypoints();
-        this._drawPaths();
+        this.pathManager.addHighlightedPath(carrier);
     }
 
     _drawLastWaypoint() {
@@ -130,42 +128,6 @@ class Waypoints extends EventEmitter<keyof Events, Events> {
                 this._highlightLocation(s.location, 0.2);
             }
         }
-    }
-
-    _drawPaths() {
-        if (!this.carrier!.waypoints.length) {
-            return;
-        }
-
-        // Draw all paths to each waypoint the carrier currently has.
-        // Start with the first waypoint's source location and then
-        // go through each waypoint draw a line to their destinations.
-
-        const graphics = new PIXI.Graphics();
-
-        graphics.moveTo(this.carrier!.location.x, this.carrier!.location.y);
-
-        // Draw a line to each destination along the waypoints.
-        for (let i = 0; i < this.carrier!.waypoints.length; i++) {
-            const waypoint = this.carrier!.waypoints[i];
-            const star = this.game!.galaxy.stars.find(
-                (s) => s._id === waypoint.destination,
-            );
-
-            if (!star) {
-                break;
-            }
-
-            graphics.lineTo(star.location.x, star.location.y);
-        }
-
-        graphics.stroke({
-            width: 1,
-            color: 0xffffff,
-            alpha: 0.8,
-        });
-
-        this.container.addChild(graphics);
     }
 
     _drawHyperspaceRange() {

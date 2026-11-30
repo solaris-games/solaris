@@ -196,6 +196,7 @@ export class Map {
             game,
             this.context,
             userSettings,
+            this.pathManager,
         );
         this.waypoints.on(
             "onWaypointCreated",
@@ -899,6 +900,7 @@ export class Map {
 
     clearCarrierHighlights() {
         this.waypoints.clear();
+        this.pathManager.removeAllHighlightedPaths();
     }
 
     onTick(deltaTime: number) {
@@ -1126,9 +1128,9 @@ export class Map {
 
             //highlight carrier path if selected
             if (selectedCarrier?.isSelected) {
-                this.waypoints!.drawPath(selectedCarrier!.data!);
+                this.pathManager.addHighlightedPath(selectedCarrier!.data!);
             } else {
-                this.waypoints!.clear();
+                this.pathManager.removeAllHighlightedPaths();
             }
 
             if (!ev.tryMultiSelect || !this.tryMultiSelect(e.location)) {

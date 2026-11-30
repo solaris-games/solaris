@@ -57,7 +57,7 @@ export class Carrier
     shipsText: BitmapText | null = null;
     pathManager: PathManager;
     loopedPaths: Array<[MapObjectData<string>, MapObjectData<string>]>;
-    uniquePaths: Array<string>;
+    paths: Array<string>;
     isMouseOver: boolean;
     zoomPercent: number;
     userSettings: UserGameSettings;
@@ -108,7 +108,7 @@ export class Carrier
 
         this.pathManager = pathManager;
         this.loopedPaths = [];
-        this.uniquePaths = [];
+        this.paths = [];
 
         this.isMouseOver = false;
         this.zoomPercent = 100;
@@ -316,13 +316,13 @@ export class Carrier
     }
 
     clearPaths() {
-        for (const pathID of this.uniquePaths) {
-            this.pathManager.removeUniquePath(pathID);
+        for (const pathID of this.paths) {
+            this.pathManager.removePath(pathID);
         }
         for (const [objectA, objectB] of this.loopedPaths) {
             this.pathManager.removeLoopedPath(objectA, objectB, this.data);
         }
-        this.uniquePaths = [];
+        this.paths = [];
         this.loopedPaths = [];
     }
 
@@ -360,8 +360,8 @@ export class Carrier
 
             if (this.data!.waypointsLooped) {
                 if (lastPoint === this.data) {
-                    this.uniquePaths.push(
-                        this.pathManager.addUniquePath(
+                    this.paths.push(
+                        this.pathManager.addPath(
                             lastPoint,
                             star,
                             true,
@@ -374,8 +374,8 @@ export class Carrier
                     this.loopedPaths.push([lastPoint, star]);
                 }
             } else {
-                this.uniquePaths.push(
-                    this.pathManager.addUniquePath(
+                this.paths.push(
+                    this.pathManager.addPath(
                         lastPoint,
                         star,
                         false,
