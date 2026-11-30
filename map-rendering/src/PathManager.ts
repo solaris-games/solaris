@@ -16,15 +16,16 @@ interface GraphicsWithChunk extends PIXI.Graphics {
     chunk: PIXI.Container;
 }
 
+type PathStyle = "normal" | "looped" | "highlighted";
+
 type Path = {
     id: string;
-    loopStyle: boolean;
+    style: PathStyle;
     playerID: string;
     colour: string;
     baseAlpha: number;
     carriers: CarrierData[];
-    objectA: MapObjectData<string>;
-    objectB: MapObjectData<string>;
+    points: Location[];
     graphics: GraphicsWithChunk;
 };
 
@@ -37,7 +38,6 @@ export class PathManager {
     game: Game;
     userSettings: UserGameSettings;
     paths: Map<string, Path> = new Map();
-    highlightedPaths: Map<string, GraphicsWithChunk> = new Map();
     highlightedContainer: PIXI.Container;
     chunklessContainer: PIXI.Container;
     chunksContainer: PIXI.Container;
@@ -81,7 +81,6 @@ export class PathManager {
         this.userSettings = userSettings;
 
         this.paths = new Map();
-        this.highlightedPaths = new Map();
         this.chunksContainer.removeChildren();
         this.chunklessContainer.removeChildren();
         this.highlightedContainer.removeChildren();
@@ -119,13 +118,15 @@ export class PathManager {
             objectA._id > objectB._id ? [objectA, objectB] : [objectB, objectA];
         const playerID =
             sourceCarrier.data.ownedByPlayerId ?? sourceCarrier.data._id;
-        const pathID = `${mapObjects[0]._id + mapObjects[1]._id}:${loopStyle ? "looped" : "normal"}:${playerID}`;
+        const style: PathStyle = loopStyle ? "looped" : "normal";
+        const pathID = `${this._pathID(objectA, objectB)}:${style}:${playerID}`;
+        const points = [mapObjects[0].location, mapObjects[1].location];
 
         let path = this.paths.get(pathID);
         if (!path) {
             path = {
                 id: pathID,
-                loopStyle,
+                style,
                 playerID,
                 colour: sourceCarrier.colour!,
                 baseAlpha:
@@ -134,12 +135,10 @@ export class PathManager {
                         mapObjects[1]._id,
                     ]) / 2,
                 carriers: [],
-                objectA: mapObjects[0],
-                objectB: mapObjects[1],
+                points,
                 graphics: this._createPathGraphics(
-                    mapObjects[0],
-                    mapObjects[1],
-                    loopStyle,
+                    points,
+                    style,
                     sourceCarrier.colour!,
                 ),
             };
@@ -174,28 +173,24 @@ export class PathManager {
     _updatePath(path: Path) {
         this._drawPathGeometry(
             path.graphics,
-            path.objectA,
-            path.objectB,
-            path.loopStyle,
+            path.points,
+            path.style,
             path.colour,
         );
-        path.graphics.alpha = path.baseAlpha + path.carriers.length * 0.1;
+        if (path.style === "highlighted") {
+            path.graphics.alpha = 1.0;
+        } else {
+            path.graphics.alpha = path.baseAlpha + path.carriers.length * 0.1;
+        }
     }
 
     addHighlightedPath(carrier: CarrierData): string {
-        const pathID = carrier._id;
-        if (this.highlightedPaths.has(pathID)) {
+        const pathID = `highlighted:${carrier._id}`;
+        if (this.paths.has(pathID)) {
             this.removeHighlightedPath(pathID);
         }
 
-        if (!carrier.waypoints.length) {
-            return pathID;
-        }
-
-        // Draw a line from the carrier's location to each destination
-        // along the waypoints.
-        const graphics = new PIXI.Graphics() as GraphicsWithChunk;
-        graphics.moveTo(carrier.location.x, carrier.location.y);
+        const points: Location[] = [{ ...carrier.location }];
         for (const waypoint of carrier.waypoints) {
             const star = this.game.galaxy.stars.find(
                 (s) => s._id === waypoint.destination,
@@ -203,33 +198,48 @@ export class PathManager {
             if (!star) {
                 break;
             }
-            graphics.lineTo(star.location.x, star.location.y);
+            points.push(star.location);
         }
-        graphics.stroke({
-            width: 1,
-            color: 0xffffff,
-            alpha: 0.8,
-        });
 
-        graphics.chunk = this.highlightedContainer;
-        this.highlightedContainer.addChild(graphics);
-        this.highlightedPaths.set(pathID, graphics);
+        if (points.length < 2) {
+            return pathID;
+        }
+
+        const path: Path = {
+            id: pathID,
+            style: "highlighted",
+            playerID: carrier.ownedByPlayerId ?? carrier._id,
+            colour: "#ffffff",
+            baseAlpha: 1.0,
+            carriers: [carrier],
+            points,
+            graphics: this._createPathGraphics(
+                points,
+                "highlighted",
+                "#ffffff",
+            ),
+        };
+        this.paths.set(pathID, path);
+        this._updatePath(path);
         return pathID;
     }
 
     removeHighlightedPath(pathID: string) {
-        const path = this.highlightedPaths.get(pathID);
+        const path = this.paths.get(pathID);
         if (!path) {
             return;
         }
 
-        this._detachGraphics(path);
-        this.highlightedPaths.delete(pathID);
+        this._detachGraphics(path.graphics);
+        this.paths.delete(pathID);
     }
 
     removeAllHighlightedPaths() {
-        for (const pathID of this.highlightedPaths.keys()) {
-            this.removeHighlightedPath(pathID);
+        for (const [pathID, path] of this.paths) {
+            if (path.style === "highlighted") {
+                this._detachGraphics(path.graphics);
+                this.paths.delete(pathID);
+            }
         }
     }
 
@@ -342,32 +352,50 @@ export class PathManager {
     }
 
     _createPathGraphics(
-        objectA: MapObjectData<string>,
-        objectB: MapObjectData<string>,
-        loopStyle: boolean,
+        points: Location[],
+        style: PathStyle,
         pathColour: string,
     ) {
         const path = new PIXI.Graphics() as GraphicsWithChunk;
-        this._drawPathGeometry(path, objectA, objectB, loopStyle, pathColour);
-        return this._placePath(path, objectA.location, objectB.location);
+        this._drawPathGeometry(path, points, style, pathColour);
+        if (style === "highlighted") {
+            // there is only one highlight usually so no need to do chunking
+            path.chunk = this.highlightedContainer;
+            this.highlightedContainer.addChild(path);
+        } else {
+            this._placePath(path, points[0], points[1]);
+        }
+        return path;
     }
 
     _drawPathGeometry(
         path: PIXI.Graphics,
-        objectA: MapObjectData<string>,
-        objectB: MapObjectData<string>,
-        loopStyle: boolean,
+        points: Location[],
+        style: PathStyle,
         pathColour: string,
     ) {
         path.clear();
 
+        if (style === "highlighted") {
+            path.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i += 1) {
+                path.lineTo(points[i].x, points[i].y);
+            }
+            path.stroke({
+                width: 1,
+                color: pathColour,
+                alpha: 1.0,
+            });
+            return;
+        }
+
         const pathLength = this.distanceService.getDistanceBetweenLocations(
-            objectA.location,
-            objectB.location,
+            points[0],
+            points[1],
         );
         const lineWidth = 0.5 * this.userSettings!.map.carrierPathWidth;
 
-        if (!loopStyle) {
+        if (style === "normal") {
             this._fillSegment(path, 0, pathLength, lineWidth, pathColour);
         } else if (this.userSettings!.map.carrierLoopStyle == "solid") {
             this._fillSegment(path, 0, pathLength, lineWidth / 3.0, pathColour);
