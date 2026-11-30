@@ -16,18 +16,27 @@ interface GraphicsWithChunk extends PIXI.Graphics {
     chunk: PIXI.Container;
 }
 
-type PathStyle = "normal" | "looped" | "highlighted";
-
-type Path = {
+type PathBase = {
     id: string;
-    style: PathStyle;
     playerID: string;
     colour: string;
     baseAlpha: number;
     carriers: CarrierData[];
-    points: Location[];
     graphics: GraphicsWithChunk;
 };
+
+type SegmentPath = PathBase & {
+    style: "normal" | "looped";
+    pointA: Location;
+    pointB: Location;
+};
+
+type HighlightedPath = PathBase & {
+    style: "highlighted";
+    points: Location[];
+};
+
+type Path = SegmentPath | HighlightedPath;
 
 export class PathManager {
     distanceService: DistanceService;
@@ -118,9 +127,10 @@ export class PathManager {
             objectA._id > objectB._id ? [objectA, objectB] : [objectB, objectA];
         const playerID =
             sourceCarrier.data.ownedByPlayerId ?? sourceCarrier.data._id;
-        const style: PathStyle = loopStyle ? "looped" : "normal";
+        const style: SegmentPath["style"] = loopStyle ? "looped" : "normal";
         const pathID = `${this._pathID(objectA, objectB)}:${style}:${playerID}`;
-        const points = [mapObjects[0].location, mapObjects[1].location];
+        const pointA = mapObjects[0].location;
+        const pointB = mapObjects[1].location;
 
         let path = this.paths.get(pathID);
         if (!path) {
@@ -135,9 +145,11 @@ export class PathManager {
                         mapObjects[1]._id,
                     ]) / 2,
                 carriers: [],
-                points,
-                graphics: this._createPathGraphics(
-                    points,
+                pointA,
+                pointB,
+                graphics: this._createSegmentPathGraphics(
+                    pointA,
+                    pointB,
                     style,
                     sourceCarrier.colour!,
                 ),
@@ -171,15 +183,21 @@ export class PathManager {
     }
 
     _updatePath(path: Path) {
-        this._drawPathGeometry(
-            path.graphics,
-            path.points,
-            path.style,
-            path.colour,
-        );
         if (path.style === "highlighted") {
+            this._drawHighlightedPathGeometry(
+                path.graphics,
+                path.points,
+                path.colour,
+            );
             path.graphics.alpha = 1.0;
         } else {
+            this._drawSegmentPathGeometry(
+                path.graphics,
+                path.pointA,
+                path.pointB,
+                path.style,
+                path.colour,
+            );
             path.graphics.alpha = path.baseAlpha + path.carriers.length * 0.1;
         }
     }
@@ -213,11 +231,7 @@ export class PathManager {
             baseAlpha: 1.0,
             carriers: [carrier],
             points,
-            graphics: this._createPathGraphics(
-                points,
-                "highlighted",
-                "#ffffff",
-            ),
+            graphics: this._createHighlightedPathGraphics(points, "#ffffff"),
         };
         this.paths.set(pathID, path);
         this._updatePath(path);
@@ -351,54 +365,39 @@ export class PathManager {
         return 1;
     }
 
-    _createPathGraphics(
-        points: Location[],
-        style: PathStyle,
+    _createSegmentPathGraphics(
+        pointA: Location,
+        pointB: Location,
+        style: SegmentPath["style"],
         pathColour: string,
     ) {
         const path = new PIXI.Graphics() as GraphicsWithChunk;
-        this._drawPathGeometry(path, points, style, pathColour);
-        if (style === "highlighted") {
-            // there is only one highlight usually so no need to do chunking
-            path.chunk = this.highlightedContainer;
-            this.highlightedContainer.addChild(path);
-        } else {
-            this._placePath(path, points[0], points[1]);
-        }
+        this._drawSegmentPathGeometry(path, pointA, pointB, style, pathColour);
+        this._placePath(path, pointA, pointB);
         return path;
     }
 
-    _drawPathGeometry(
+    _createHighlightedPathGraphics(points: Location[], pathColour: string) {
+        const path = new PIXI.Graphics() as GraphicsWithChunk;
+        this._drawHighlightedPathGeometry(path, points, pathColour);
+        // there is only one highlight usually so no need to do chunking
+        path.chunk = this.highlightedContainer;
+        this.highlightedContainer.addChild(path);
+        return path;
+    }
+
+    _drawSegmentPathGeometry(
         path: PIXI.Graphics,
-        points: Location[],
-        style: PathStyle,
+        pointA: Location,
+        pointB: Location,
+        style: SegmentPath["style"],
         pathColour: string,
     ) {
         path.clear();
 
-        if (style === "highlighted") {
-            path.moveTo(points[0].x, points[0].y);
-            for (let i = 1; i < points.length; i += 1) {
-                path.lineTo(points[i].x, points[i].y);
-            }
-            path.stroke({
-                width: 1,
-                color: pathColour,
-                alpha: 1.0,
-            });
-            if (
-                this.userSettings.map.carrierDirectionIndicator ===
-                    "highlighted" ||
-                this.userSettings.map.carrierDirectionIndicator === "always"
-            ) {
-                this._drawDirectionIndicator(path, points, pathColour);
-            }
-            return;
-        }
-
         const pathLength = this.distanceService.getDistanceBetweenLocations(
-            points[0],
-            points[1],
+            pointA,
+            pointB,
         );
         const lineWidth = 0.5 * this.userSettings!.map.carrierPathWidth;
 
@@ -408,6 +407,30 @@ export class PathManager {
             this._fillSegment(path, 0, pathLength, lineWidth / 3.0, pathColour);
         } else {
             this._drawDashedSegments(path, pathLength, lineWidth, pathColour);
+        }
+    }
+
+    _drawHighlightedPathGeometry(
+        path: PIXI.Graphics,
+        points: Location[],
+        pathColour: string,
+    ) {
+        path.clear();
+
+        path.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i += 1) {
+            path.lineTo(points[i].x, points[i].y);
+        }
+        path.stroke({
+            width: 1,
+            color: pathColour,
+            alpha: 1.0,
+        });
+        if (
+            this.userSettings.map.carrierDirectionIndicator === "highlighted" ||
+            this.userSettings.map.carrierDirectionIndicator === "always"
+        ) {
+            this._drawDirectionIndicator(path, points, pathColour);
         }
     }
 
