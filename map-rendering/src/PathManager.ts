@@ -152,7 +152,6 @@ export class PathManager {
             return;
         }
 
-        const pathGraphics = path.graphics;
         const carrierIndex = path.carriers.indexOf(carrier);
         if (carrierIndex >= 0) {
             path.carriers.splice(carrierIndex, 1);
@@ -161,11 +160,7 @@ export class PathManager {
             helpers.calculateDepthModifier(this.userSettings, carrier._id) / 2 +
             path.carriers.length * 0.1;
         if (path.carriers.length === 0) {
-            if (pathGraphics.chunk) {
-                pathGraphics.chunk.removeChild(pathGraphics);
-            } else {
-                this.chunklessContainer!.removeChild(pathGraphics);
-            }
+            this._detachGraphics(path.graphics);
             this.loopedPaths.delete(path.id);
         }
     }
@@ -210,11 +205,7 @@ export class PathManager {
             return;
         }
 
-        if (path.chunk) {
-            path.chunk.removeChild(path);
-        } else {
-            this.chunklessContainer!.removeChild(path);
-        }
+        this._detachGraphics(path);
         this.paths.delete(pathID);
     }
 
@@ -247,6 +238,7 @@ export class PathManager {
             alpha: 0.8,
         });
 
+        graphics.chunk = this.highlightedContainer;
         this.highlightedContainer.addChild(graphics);
         this.highlightedPaths.set(pathID, graphics);
         return pathID;
@@ -258,7 +250,7 @@ export class PathManager {
             return;
         }
 
-        this.highlightedContainer.removeChild(path);
+        this._detachGraphics(path);
         this.highlightedPaths.delete(pathID);
     }
 
@@ -288,6 +280,22 @@ export class PathManager {
             this.chunklessContainer!.addChild(pathGraphics);
         }
         this._updatePathScale(pathGraphics);
+    }
+
+    _placePath(path: GraphicsWithChunk, pointA: Location, pointB: Location) {
+        path.rotation = Math.atan2(pointB.y - pointA.y, pointB.x - pointA.x);
+        path.position = pointA;
+
+        this.addPathToChunk(path, pointA, pointB);
+        return path;
+    }
+
+    _detachGraphics(path: GraphicsWithChunk) {
+        if (path.chunk) {
+            path.chunk.removeChild(path);
+        } else {
+            this.chunklessContainer.removeChild(path);
+        }
     }
 
     onTick(zoomPercent: number, viewport: Viewport, zoomChanging: boolean) {
@@ -454,11 +462,7 @@ export class PathManager {
         );
         this._fillSegment(path, endStart, pathLength, lineWidth, pathColour);
 
-        path.rotation = Math.atan2(pointB.y - pointA.y, pointB.x - pointA.x);
-        path.position = pointA;
-
-        this.addPathToChunk(path, pointA, pointB);
-        return path;
+        return this._placePath(path, pointA, pointB);
     }
 
     _createSolidPathGraphics(
@@ -476,11 +480,7 @@ export class PathManager {
 
         const path = new PIXI.Graphics() as GraphicsWithChunk;
         this._fillSegment(path, 0, pathLength, lineWidth, pathColour);
-        path.rotation = Math.atan2(pointB.y - pointA.y, pointB.x - pointA.x);
-        path.position = pointA;
-
-        this.addPathToChunk(path, pointA, pointB);
-        return path;
+        return this._placePath(path, pointA, pointB);
     }
 
     _pathContainsCarrier(carrierMapObject: MapObject, path: LoopedPath) {
