@@ -386,6 +386,12 @@ export class PathManager {
                 color: pathColour,
                 alpha: 1.0,
             });
+            if (
+                this.userSettings.map.carrierDirectionIndicator ===
+                "highlighted"
+            ) {
+                this._drawDirectionIndicator(path, points, pathColour);
+            }
             return;
         }
 
@@ -464,6 +470,51 @@ export class PathManager {
             pathLength,
         );
         this._fillSegment(path, endStart, pathLength, lineWidth, pathColour);
+    }
+
+    _drawDirectionIndicator(
+        path: PIXI.Graphics,
+        points: Location[],
+        pathColour: string,
+    ) {
+        for (let i = 1; i < points.length; i += 1) {
+            const from = points[i - 1];
+            const to = points[i];
+            const angle = Math.atan2(to.y - from.y, to.x - from.x);
+
+            // place at 2/3 of the segment
+            const location = {
+                x: from.x + (to.x - from.x) * (2 / 3),
+                y: from.y + (to.y - from.y) * (2 / 3),
+            };
+
+            this._drawTriangleTip(path, location, angle, pathColour);
+        }
+    }
+
+    _drawTriangleTip(
+        path: PIXI.Graphics,
+        location: Location,
+        angle: number,
+        pathColour: string,
+    ) {
+        const TIP_LENGTH = 4;
+        const HALF_WIDTH = TIP_LENGTH * 0.75;
+
+        const tipX = location.x + TIP_LENGTH * Math.cos(angle);
+        const tipY = location.y + TIP_LENGTH * Math.sin(angle);
+        const baseX = location.x - (TIP_LENGTH / 2) * Math.cos(angle);
+        const baseY = location.y - (TIP_LENGTH / 2) * Math.sin(angle);
+        const perpX = -Math.sin(angle) * HALF_WIDTH;
+        const perpY = Math.cos(angle) * HALF_WIDTH;
+
+        path.moveTo(tipX, tipY);
+        path.lineTo(baseX + perpX, baseY + perpY);
+        path.lineTo(baseX - perpX, baseY - perpY);
+        path.closePath();
+        path.fill({
+            color: pathColour,
+        });
     }
 
     _pathContainsCarrier(carrierMapObject: MapObject, path: Path) {
