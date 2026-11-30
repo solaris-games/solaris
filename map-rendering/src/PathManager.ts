@@ -166,35 +166,39 @@ export class PathManager {
     }
 
     addPath(
-        mapObject: MapObjectData<string>,
-        star: Star,
+        sourceCarrier: Carrier,
+        mapObject1: MapObjectData<string>,
+        mapObject2: MapObjectData<string>,
         loopStyle: boolean,
         colour: string,
-        carrierMapObject: Carrier,
     ): string {
         const pathWidth = 0.5 * this.userSettings!.map.carrierPathWidth;
         const objectAlpha =
-            helpers.calculateDepthModifier(this.userSettings, mapObject._id) *
+            helpers.calculateDepthModifier(this.userSettings, mapObject1._id) *
             0.5;
         const lineAlpha = loopStyle ? objectAlpha * 0.5 : objectAlpha;
         const lineWidth = pathWidth;
         let path: GraphicsWithChunk;
         if (loopStyle) {
-            path = this._createLoopedPathGraphics(mapObject, star, colour);
+            path = this._createLoopedPathGraphics(
+                mapObject1,
+                mapObject2,
+                colour,
+            );
         } else {
             path = this._createSolidPathGraphics(
                 lineWidth,
-                mapObject,
-                star,
+                mapObject1,
+                mapObject2,
                 colour,
             );
         }
         path.alpha = lineAlpha;
 
-        const carrierID = carrierMapObject.data._id;
+        const carrierID = sourceCarrier.data._id;
         const counter = (this.pathCounters.get(carrierID) ?? 0) + 1;
         this.pathCounters.set(carrierID, counter);
-        const pathID = `${carrierID}:${this._pathID(mapObject, star)}:${counter}`;
+        const pathID = `${carrierID}:${this._pathID(mapObject1, mapObject2)}:${counter}`;
         this.paths.set(pathID, path);
         return pathID;
     }
@@ -260,7 +264,7 @@ export class PathManager {
         }
     }
 
-    addPathToChunk(
+    _addPathToChunk(
         pathGraphics: GraphicsWithChunk,
         locA: Location,
         locB: Location,
@@ -286,7 +290,7 @@ export class PathManager {
         path.rotation = Math.atan2(pointB.y - pointA.y, pointB.x - pointA.x);
         path.position = pointA;
 
-        this.addPathToChunk(path, pointA, pointB);
+        this._addPathToChunk(path, pointA, pointB);
         return path;
     }
 

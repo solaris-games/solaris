@@ -20,6 +20,7 @@ import type {
     Carrier as CarrierData,
     Game,
     Player as PlayerData,
+    Star,
 } from "./types/game";
 import type { DrawingContext } from "./container";
 import type { MapObject } from "./mapObject";
@@ -47,8 +48,6 @@ export class Carrier
     extends EventEmitter<keyof Events, Events>
     implements MapObject
 {
-    static zoomLevel = 140;
-
     container: Container;
     colourGraphics: Sprite | null;
     selectedGraphics: Graphics;
@@ -64,7 +63,7 @@ export class Carrier
     game: Game;
     data: CarrierData;
     context: DrawingContext;
-    colour: string | undefined;
+    colour: string;
     clampedScaling: boolean | undefined;
     baseScale: number = 0;
     minScale: number = 0;
@@ -112,6 +111,7 @@ export class Carrier
 
         this.isMouseOver = false;
         this.zoomPercent = 100;
+        this.colour = this.context.getPlayerColour(this.data.ownedByPlayerId!);
     }
 
     getContainer(): Container {
@@ -144,8 +144,6 @@ export class Carrier
         this.baseScale = 1;
         this.minScale = this.userSettings!.map.objectsMinimumScale / 4.0;
         this.maxScale = this.userSettings!.map.objectsMaximumScale / 4.0;
-
-        Carrier.zoomLevel = userSettings.map.zoomLevels.carrierShips;
 
         this.clearPaths(); // clear on setup since this is used to reset waypoints
         this.enableInteractivity();
@@ -266,14 +264,14 @@ export class Carrier
 
             this.container.addChild(this.shipsText);
             if (this.data!.isGift) {
-                let style = new TextStyle({
+                const style = new TextStyle({
                     fontFamily: `Chakra Petch,sans-serif;`,
                     fill: 0xffffff,
                     padding: 3,
                     fontSize: 4,
                     fontWeight: "bold",
                 });
-                let giftText = new Text({
+                const giftText = new Text({
                     text: "🎁",
                     style,
                 });
@@ -329,7 +327,9 @@ export class Carrier
     _isSourceLastDestination() {
         const waypointCount = this.data!.waypoints.length;
         const lastWaypoint = this.data!.waypoints[waypointCount - 1];
-        if (waypointCount < 2) return false;
+        if (waypointCount < 2) {
+            return false;
+        }
         return this.data.waypoints[0].source === lastWaypoint.destination;
     }
 
@@ -337,36 +337,37 @@ export class Carrier
         this.clearPaths();
 
         let lastPoint: MapObjectData<string> = this.data;
-        let sourceIsLastDestination = false;
-        sourceIsLastDestination = this._isSourceLastDestination();
+        const sourceIsLastDestination = this._isSourceLastDestination();
         // if looping and source is last destination, begin drawing path from the star instead of carrier
         if (this.data!.waypointsLooped) {
             if (sourceIsLastDestination) {
                 lastPoint = this.game.galaxy.stars.find(
-                    (s) => s._id === this.data!.waypoints[0].source,
+                    (s) => s._id === this.data.waypoints[0].source,
                 )!;
             }
         }
-        let star;
-        for (let i = 0; i < this.data!.waypoints.length; i++) {
-            let waypoint = this.data!.waypoints[i];
+
+        let star: Star | undefined = undefined;
+        for (let i = 0; i < this.data.waypoints.length; i++) {
+            const waypoint = this.data.waypoints[i];
             // Draw a line to each destination along the waypoints.
             star = this.game.galaxy.stars.find(
                 (s) => s._id === waypoint.destination,
             );
+
             if (!star) {
                 break;
             }
 
-            if (this.data!.waypointsLooped) {
+            if (this.data.waypointsLooped) {
                 if (lastPoint === this.data) {
                     this.paths.push(
                         this.pathManager.addPath(
+                            this,
                             lastPoint,
                             star,
                             true,
                             this.colour!,
-                            this,
                         ),
                     );
                 } else {
@@ -376,11 +377,11 @@ export class Carrier
             } else {
                 this.paths.push(
                     this.pathManager.addPath(
+                        this,
                         lastPoint,
                         star,
                         false,
                         this.colour!,
-                        this,
                     ),
                 );
             }
@@ -389,7 +390,7 @@ export class Carrier
         }
 
         //draw path back to the first destination
-        if (this.data.waypointsLooped) {
+        if (this.data.waypointsLooped && star) {
             if (
                 !sourceIsLastDestination &&
                 this.data!.waypoints &&
@@ -515,7 +516,11 @@ export class Carrier
         if (this.shipsText) {
             this.shipsText.visible =
                 !this.data!.orbiting &&
-                isVisible(Carrier.zoomLevel, "micro", this.zoomPercent);
+                isVisible(
+                    this.userSettings.map.zoomLevels.carrierShips,
+                    "micro",
+                    this.zoomPercent,
+                );
         }
     }
 
