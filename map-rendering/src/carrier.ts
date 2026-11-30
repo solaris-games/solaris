@@ -55,7 +55,6 @@ export class Carrier
     scuttledGraphics: Graphics;
     shipsText: BitmapText | null = null;
     pathManager: PathManager;
-    loopedPaths: Array<[MapObjectData<string>, MapObjectData<string>]>;
     paths: Array<string>;
     isMouseOver: boolean;
     zoomPercent: number;
@@ -106,7 +105,6 @@ export class Carrier
         this.container.on("mouseout", this.onMouseOut.bind(this));
 
         this.pathManager = pathManager;
-        this.loopedPaths = [];
         this.paths = [];
 
         this.isMouseOver = false;
@@ -315,13 +313,9 @@ export class Carrier
 
     clearPaths() {
         for (const pathID of this.paths) {
-            this.pathManager.removePath(pathID);
-        }
-        for (const [objectA, objectB] of this.loopedPaths) {
-            this.pathManager.removeLoopedPath(objectA, objectB, this.data);
+            this.pathManager.removePath(pathID, this.data);
         }
         this.paths = [];
-        this.loopedPaths = [];
     }
 
     _isSourceLastDestination() {
@@ -359,32 +353,14 @@ export class Carrier
                 break;
             }
 
-            if (this.data.waypointsLooped) {
-                if (lastPoint === this.data) {
-                    this.paths.push(
-                        this.pathManager.addPath(
-                            this,
-                            lastPoint,
-                            star,
-                            true,
-                            this.colour!,
-                        ),
-                    );
-                } else {
-                    this.pathManager.addLoopedPath(lastPoint, star, this);
-                    this.loopedPaths.push([lastPoint, star]);
-                }
-            } else {
-                this.paths.push(
-                    this.pathManager.addPath(
-                        this,
-                        lastPoint,
-                        star,
-                        false,
-                        this.colour!,
-                    ),
-                );
-            }
+            this.paths.push(
+                this.pathManager.addPath(
+                    this,
+                    lastPoint,
+                    star,
+                    this.data!.waypointsLooped,
+                ),
+            );
 
             lastPoint = star;
         }
@@ -400,8 +376,9 @@ export class Carrier
                     (s) => s._id === this.data!.waypoints[0].destination,
                 );
                 if (firstPoint && lastPoint && firstPoint !== lastPoint) {
-                    this.pathManager.addLoopedPath(star, firstPoint, this);
-                    this.loopedPaths.push([star, firstPoint]);
+                    this.paths.push(
+                        this.pathManager.addPath(this, star, firstPoint, true),
+                    );
                 }
             }
         }

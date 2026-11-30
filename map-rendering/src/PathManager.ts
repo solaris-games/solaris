@@ -2,12 +2,12 @@ import * as PIXI from "pixi.js";
 import helpers from "./helpers";
 import type { Map as GameMap } from "./map";
 import {
-    type UserGameSettings,
-    type MapObject as MapObjectData,
-    type Location,
     DistanceService,
+    type Location,
+    type MapObject as MapObjectData,
+    type UserGameSettings,
 } from "@solaris/common";
-import type { Game, Carrier as CarrierData, Star } from "./types/game";
+import type { Carrier as CarrierData, Game } from "./types/game";
 import type Carrier from "./carrier";
 import type { MapObject } from "./mapObject";
 import { Viewport } from "pixi-viewport";
@@ -16,9 +16,15 @@ interface GraphicsWithChunk extends PIXI.Graphics {
     chunk: PIXI.Container;
 }
 
-export type LoopedPath = {
+type Path = {
     id: string;
+    loopStyle: boolean;
+    playerID: string;
+    colour: string;
+    baseAlpha: number;
     carriers: CarrierData[];
+    objectA: MapObjectData<string>;
+    objectB: MapObjectData<string>;
     graphics: GraphicsWithChunk;
 };
 
@@ -30,9 +36,7 @@ export class PathManager {
     chunkSize: number;
     game: Game;
     userSettings: UserGameSettings;
-    loopedPaths: Map<string, LoopedPath> = new Map();
-    paths: Map<string, GraphicsWithChunk> = new Map();
-    pathCounters: Map<string, number> = new Map();
+    paths: Map<string, Path> = new Map();
     highlightedPaths: Map<string, GraphicsWithChunk> = new Map();
     highlightedContainer: PIXI.Container;
     chunklessContainer: PIXI.Container;
@@ -76,9 +80,7 @@ export class PathManager {
         this.game = game;
         this.userSettings = userSettings;
 
-        this.loopedPaths = new Map();
         this.paths = new Map();
-        this.pathCounters = new Map();
         this.highlightedPaths = new Map();
         this.chunksContainer.removeChildren();
         this.chunklessContainer.removeChildren();
@@ -107,47 +109,52 @@ export class PathManager {
         }
     }
 
-    addLoopedPath(
+    addPath(
+        sourceCarrier: Carrier,
         objectA: MapObjectData<string>,
         objectB: MapObjectData<string>,
-        carrierMapObject: Carrier,
-    ) {
-        const objectAlpha =
-            helpers.calculateDepthModifiers(this.userSettings, [
-                objectA._id,
-                objectB._id,
-            ]) / 2;
-
+        loopStyle: boolean,
+    ): string {
         const mapObjects =
             objectA._id > objectB._id ? [objectA, objectB] : [objectB, objectA];
-        const pathID = mapObjects[0]._id + mapObjects[1]._id;
+        const playerID =
+            sourceCarrier.data.ownedByPlayerId ?? sourceCarrier.data._id;
+        const pathID = `${mapObjects[0]._id + mapObjects[1]._id}:${loopStyle ? "looped" : "normal"}:${playerID}`;
 
-        let path = this.loopedPaths.get(pathID);
+        let path = this.paths.get(pathID);
         if (!path) {
             path = {
                 id: pathID,
+                loopStyle,
+                playerID,
+                colour: sourceCarrier.colour!,
+                baseAlpha:
+                    helpers.calculateDepthModifiers(this.userSettings, [
+                        mapObjects[0]._id,
+                        mapObjects[1]._id,
+                    ]) / 2,
                 carriers: [],
-                graphics: this._createLoopedPathGraphics(
+                objectA: mapObjects[0],
+                objectB: mapObjects[1],
+                graphics: this._createPathGraphics(
                     mapObjects[0],
                     mapObjects[1],
-                    carrierMapObject.colour!,
+                    loopStyle,
+                    sourceCarrier.colour!,
                 ),
             };
-            this.loopedPaths.set(pathID, path);
+            this.paths.set(pathID, path);
         }
-        if (!this._pathContainsCarrier(carrierMapObject, path)) {
-            path.carriers.push(carrierMapObject.data);
+        if (!this._pathContainsCarrier(sourceCarrier, path)) {
+            path.carriers.push(sourceCarrier.data);
         }
 
-        path.graphics.alpha = objectAlpha + path.carriers.length * 0.1;
+        this._updatePath(path);
+        return pathID;
     }
 
-    removeLoopedPath(
-        objectA: MapObjectData<string>,
-        objectB: MapObjectData<string>,
-        carrier: CarrierData,
-    ) {
-        const path = this.loopedPaths.get(this._pathID(objectA, objectB));
+    removePath(pathID: string, carrier: CarrierData) {
+        const path = this.paths.get(pathID);
         if (!path) {
             return;
         }
@@ -156,61 +163,23 @@ export class PathManager {
         if (carrierIndex >= 0) {
             path.carriers.splice(carrierIndex, 1);
         }
-        path.graphics.alpha =
-            helpers.calculateDepthModifier(this.userSettings, carrier._id) / 2 +
-            path.carriers.length * 0.1;
         if (path.carriers.length === 0) {
             this._detachGraphics(path.graphics);
-            this.loopedPaths.delete(path.id);
-        }
-    }
-
-    addPath(
-        sourceCarrier: Carrier,
-        mapObject1: MapObjectData<string>,
-        mapObject2: MapObjectData<string>,
-        loopStyle: boolean,
-        colour: string,
-    ): string {
-        const pathWidth = 0.5 * this.userSettings!.map.carrierPathWidth;
-        const objectAlpha =
-            helpers.calculateDepthModifier(this.userSettings, mapObject1._id) *
-            0.5;
-        const lineAlpha = loopStyle ? objectAlpha * 0.5 : objectAlpha;
-        const lineWidth = pathWidth;
-        let path: GraphicsWithChunk;
-        if (loopStyle) {
-            path = this._createLoopedPathGraphics(
-                mapObject1,
-                mapObject2,
-                colour,
-            );
+            this.paths.delete(pathID);
         } else {
-            path = this._createSolidPathGraphics(
-                lineWidth,
-                mapObject1,
-                mapObject2,
-                colour,
-            );
+            this._updatePath(path);
         }
-        path.alpha = lineAlpha;
-
-        const carrierID = sourceCarrier.data._id;
-        const counter = (this.pathCounters.get(carrierID) ?? 0) + 1;
-        this.pathCounters.set(carrierID, counter);
-        const pathID = `${carrierID}:${this._pathID(mapObject1, mapObject2)}:${counter}`;
-        this.paths.set(pathID, path);
-        return pathID;
     }
 
-    removePath(pathID: string) {
-        const path = this.paths.get(pathID);
-        if (!path) {
-            return;
-        }
-
-        this._detachGraphics(path);
-        this.paths.delete(pathID);
+    _updatePath(path: Path) {
+        this._drawPathGeometry(
+            path.graphics,
+            path.objectA,
+            path.objectB,
+            path.loopStyle,
+            path.colour,
+        );
+        path.graphics.alpha = path.baseAlpha + path.carriers.length * 0.1;
     }
 
     addHighlightedPath(carrier: CarrierData): string {
@@ -372,28 +341,38 @@ export class PathManager {
         return 1;
     }
 
-    _createLoopedPathGraphics(
+    _createPathGraphics(
         objectA: MapObjectData<string>,
         objectB: MapObjectData<string>,
+        loopStyle: boolean,
         pathColour: string,
     ) {
-        const PATH_WIDTH = 0.5 * this.userSettings!.map.carrierPathWidth;
-        const lineWidth = PATH_WIDTH;
+        const path = new PIXI.Graphics() as GraphicsWithChunk;
+        this._drawPathGeometry(path, objectA, objectB, loopStyle, pathColour);
+        return this._placePath(path, objectA.location, objectB.location);
+    }
 
-        if (this.userSettings!.map.carrierLoopStyle == "solid") {
-            return this._createSolidPathGraphics(
-                lineWidth / 3.0,
-                objectA,
-                objectB,
-                pathColour,
-            );
+    _drawPathGeometry(
+        path: PIXI.Graphics,
+        objectA: MapObjectData<string>,
+        objectB: MapObjectData<string>,
+        loopStyle: boolean,
+        pathColour: string,
+    ) {
+        path.clear();
+
+        const pathLength = this.distanceService.getDistanceBetweenLocations(
+            objectA.location,
+            objectB.location,
+        );
+        const lineWidth = 0.5 * this.userSettings!.map.carrierPathWidth;
+
+        if (!loopStyle) {
+            this._fillSegment(path, 0, pathLength, lineWidth, pathColour);
+        } else if (this.userSettings!.map.carrierLoopStyle == "solid") {
+            this._fillSegment(path, 0, pathLength, lineWidth / 3.0, pathColour);
         } else {
-            return this._createDashedPathGraphics(
-                lineWidth,
-                objectA,
-                objectB,
-                pathColour,
-            );
+            this._drawDashedSegments(path, pathLength, lineWidth, pathColour);
         }
     }
 
@@ -413,14 +392,12 @@ export class PathManager {
         });
     }
 
-    _createDashedPathGraphics(
+    _drawDashedSegments(
+        path: PIXI.Graphics,
+        pathLength: number,
         lineWidth: number,
-        objectA: MapObjectData<string>,
-        objectB: MapObjectData<string>,
         pathColour: string,
     ) {
-        const pointA = objectA.location;
-        const pointB = objectB.location;
         const DASH_LENGTH = Math.min(
             Math.max(1, this.userSettings!.map.carrierPathDashLength),
             16,
@@ -428,16 +405,10 @@ export class PathManager {
         const VOID_LENGTH = DASH_LENGTH / 2.0;
         const COMBINED_LENGTH = DASH_LENGTH + VOID_LENGTH;
 
-        const pathLength = this.distanceService.getDistanceBetweenLocations(
-            pointA,
-            pointB,
-        );
-
         const dashCount = Math.floor(pathLength / COMBINED_LENGTH);
         const endpointsLength = pathLength - dashCount * COMBINED_LENGTH;
 
         const initialX = endpointsLength / 2.0 + VOID_LENGTH / 2.0;
-        const path = new PIXI.Graphics() as GraphicsWithChunk;
 
         // Start cap, from the origin to the first dash.
         this._fillSegment(
@@ -465,29 +436,9 @@ export class PathManager {
             pathLength,
         );
         this._fillSegment(path, endStart, pathLength, lineWidth, pathColour);
-
-        return this._placePath(path, pointA, pointB);
     }
 
-    _createSolidPathGraphics(
-        lineWidth: number,
-        objectA: MapObjectData<string>,
-        objectB: MapObjectData<string>,
-        pathColour: string,
-    ) {
-        const pointA = objectA.location;
-        const pointB = objectB.location;
-        const pathLength = this.distanceService.getDistanceBetweenLocations(
-            pointA,
-            pointB,
-        );
-
-        const path = new PIXI.Graphics() as GraphicsWithChunk;
-        this._fillSegment(path, 0, pathLength, lineWidth, pathColour);
-        return this._placePath(path, pointA, pointB);
-    }
-
-    _pathContainsCarrier(carrierMapObject: MapObject, path: LoopedPath) {
+    _pathContainsCarrier(carrierMapObject: MapObject, path: Path) {
         return path.carriers.find((c) => c._id === carrierMapObject.data._id);
     }
 
