@@ -388,7 +388,8 @@ export class PathManager {
             });
             if (
                 this.userSettings.map.carrierDirectionIndicator ===
-                "highlighted"
+                    "highlighted" ||
+                this.userSettings.map.carrierDirectionIndicator === "always"
             ) {
                 this._drawDirectionIndicator(path, points, pathColour);
             }
