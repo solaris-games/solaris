@@ -210,7 +210,10 @@ export class PathManager {
                 path.colour,
                 path.carrierDirections,
             );
-            path.graphics.alpha = path.baseAlpha + path.carriers.length * 0.1;
+            path.graphics.alpha = Math.max(
+                0.4,
+                path.baseAlpha + path.carriers.length * 0.1,
+            );
         }
     }
 
