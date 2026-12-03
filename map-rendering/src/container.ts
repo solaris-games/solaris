@@ -4,6 +4,7 @@ import helpers from "./helpers";
 import textureService, { type TextureUrls } from "./texture";
 import { Application, isWebGLSupported, Ticker } from "pixi.js";
 import {
+    CarrierTravelService,
     DEFAULT_SETTINGS,
     DistanceService,
     GameTypeService,
@@ -42,6 +43,7 @@ export interface Services {
     starDataService: StarDataService;
     tooltips: TooltipService;
     technologyService: TechnologyService;
+    carrierTravelService: CarrierTravelService<string>;
 }
 
 export const createGameContainer = async (

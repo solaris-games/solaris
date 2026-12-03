@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: UserGameSettings = {
         carrierDirectionIndicator: "highlighted",
         carrierPathWidth: 1,
         carrierPathDashLength: 6,
+        highlightedPathTickMarkers: "disabled",
         territoryStyle: "marching-square",
         territoryOpacity: 0.3,
         marchingSquareGridSize: 6,

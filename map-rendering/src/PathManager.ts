@@ -2,7 +2,9 @@ import * as PIXI from "pixi.js";
 import helpers from "./helpers";
 import type { Map as GameMap } from "./map";
 import {
+    CarrierTravelService,
     DistanceService,
+    StarDataService,
     type Location,
     type MapObject as MapObjectData,
     type UserGameSettings,
@@ -41,6 +43,8 @@ type Path = SegmentPath | HighlightedPath;
 
 export class PathManager {
     distanceService: DistanceService;
+    starDataService: StarDataService;
+    carrierTravelService: CarrierTravelService<string>;
     map: GameMap;
     zoomPercent: number;
     container: PIXI.Container;
@@ -61,11 +65,15 @@ export class PathManager {
 
     constructor(
         distanceService: DistanceService,
+        starDataService: StarDataService,
+        carrierTravelService: CarrierTravelService<string>,
         game: Game,
         userSettings: UserGameSettings,
         map: GameMap,
     ) {
         this.distanceService = distanceService;
+        this.starDataService = starDataService;
+        this.carrierTravelService = carrierTravelService;
         this.map = map;
         this.game = game;
         this.userSettings = userSettings;
@@ -199,6 +207,7 @@ export class PathManager {
                 path.graphics,
                 path.points,
                 path.colour,
+                path.carriers[0],
             );
             path.graphics.alpha = 1.0;
         } else {
@@ -356,6 +365,14 @@ export class PathManager {
                 }
             }
         }
+
+        // keep highlighted path tick marker labels at a constant screen size
+        const labelScale = 100 / zoomPercent;
+        for (const path of this.highlightedContainer.children) {
+            for (const label of path.children) {
+                label.scale.set(labelScale);
+            }
+        }
     }
 
     _updatePathScale(path: GraphicsWithChunk) {
@@ -485,8 +502,11 @@ export class PathManager {
         path: PIXI.Graphics,
         points: Location[],
         pathColour: string,
+        carrier?: CarrierData,
     ) {
         path.clear();
+        // remove tick marker labels from the previous draw
+        path.removeChildren();
 
         path.moveTo(points[0].x, points[0].y);
         for (let i = 1; i < points.length; i += 1) {
@@ -503,6 +523,155 @@ export class PathManager {
         ) {
             this._drawDirectionIndicator(path, points, pathColour);
         }
+        if (
+            this.userSettings.map.highlightedPathTickMarkers === "enabled" &&
+            carrier
+        ) {
+            this._drawTickMarkers(path, points, carrier, pathColour);
+        }
+    }
+
+    _drawTickMarkers(
+        path: PIXI.Graphics,
+        points: Location[],
+        carrier: CarrierData,
+        pathColour: string,
+    ) {
+        if (!carrier.waypoints.length || points.length < 2) {
+            return;
+        }
+
+        const player = this.game.galaxy.players.find(
+            (p) => p._id === carrier.ownedByPlayerId,
+        );
+        if (!player) {
+            return;
+        }
+
+        const MARKER_HALF_LENGTH = 3;
+        const textStyle = new PIXI.TextStyle({
+            fill: pathColour,
+            fontSize: 14,
+        });
+
+        let tick = 0;
+
+        for (let i = 0; i < points.length - 1; i += 1) {
+            const waypoint = carrier.waypoints[i];
+            if (!waypoint) {
+                break;
+            }
+            const sourceStar = this.game.galaxy.stars.find(
+                (s) => s._id === waypoint.source,
+            );
+            const destinationStar = this.game.galaxy.stars.find(
+                (s) => s._id === waypoint.destination,
+            );
+            if (!sourceStar || !destinationStar) {
+                break;
+            }
+
+            const from = points[i];
+            const to = points[i + 1];
+            const segmentLength =
+                this.distanceService.getDistanceBetweenLocations(from, to);
+            const angle = Math.atan2(to.y - from.y, to.x - from.x);
+
+            // travel speed can differ per segment (warp gates, wormholes, specialists)
+            const instantSpeed = this.starDataService.isStarPairWormHole(
+                sourceStar,
+                destinationStar,
+            );
+
+            let ticksInSegment: number;
+            let distancePerTick: number | null = null;
+            if (instantSpeed) {
+                ticksInSegment = 1;
+            } else {
+                const warpSpeed =
+                    this.carrierTravelService.canTravelAtWarpSpeed(
+                        this.game,
+                        player,
+                        carrier,
+                        sourceStar,
+                        destinationStar,
+                    );
+                distancePerTick =
+                    this.carrierTravelService.getCarrierDistancePerTick(
+                        this.game,
+                        carrier,
+                        warpSpeed,
+                        false,
+                    );
+                ticksInSegment = distancePerTick
+                    ? Math.ceil(segmentLength / distancePerTick)
+                    : 0;
+            }
+
+            if (distancePerTick && distancePerTick > 0) {
+                for (let k = 1; k * distancePerTick < segmentLength; k += 1) {
+                    const d = k * distancePerTick;
+                    this._drawTickMarker(
+                        path,
+                        {
+                            x: from.x + Math.cos(angle) * d,
+                            y: from.y + Math.sin(angle) * d,
+                        },
+                        angle,
+                        tick + k,
+                        pathColour,
+                        MARKER_HALF_LENGTH,
+                        textStyle,
+                    );
+                }
+            }
+
+            // marker at the end of the segment (arrival tick)
+            this._drawTickMarker(
+                path,
+                to,
+                angle,
+                tick + ticksInSegment,
+                pathColour,
+                MARKER_HALF_LENGTH,
+                textStyle,
+            );
+
+            tick += ticksInSegment + (waypoint.delayTicks ?? 0);
+        }
+    }
+
+    _drawTickMarker(
+        path: PIXI.Graphics,
+        location: Location,
+        angle: number,
+        tickNumber: number,
+        pathColour: string,
+        markerHalfLength: number,
+        textStyle: PIXI.TextStyle,
+    ) {
+        const perpX = -Math.sin(angle) * markerHalfLength;
+        const perpY = Math.cos(angle) * markerHalfLength;
+
+        path.moveTo(location.x + perpX, location.y + perpY);
+        path.lineTo(location.x - perpX, location.y - perpY);
+        path.stroke({
+            width: 1,
+            color: pathColour,
+            alpha: 1.0,
+        });
+
+        const label = new PIXI.Text({
+            text: tickNumber.toString(),
+            style: textStyle,
+        });
+        label.anchor.set(0.5, 0);
+        // render the text texture at high resolution and counter-scale
+        // against the viewport zoom so the label stays sharp and readable
+        label.resolution = 8;
+        label.scale.set(100 / this.zoomPercent);
+        label.position.set(location.x + perpX * 2.5, location.y + perpY * 2.5);
+        path.addChild(label);
     }
 
     _fillSegment(

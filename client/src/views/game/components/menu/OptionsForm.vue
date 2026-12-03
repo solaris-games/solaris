@@ -401,6 +401,25 @@
             </select>
           </div>
         </div>
+
+        <div class="row pt-1 pb-1">
+          <label
+            for="highlightedPathTickMarkers"
+            class="col-12 col-sm-6 col-form-label"
+            >Highlighted Path Tick Markers</label
+          >
+          <div class="col-12 col-sm-6">
+            <select
+              class="form-select"
+              id="highlightedPathTickMarkers"
+              v-model="settings.map.highlightedPathTickMarkers"
+              :disabled="isSavingSettings"
+            >
+              <option value="disabled">Disabled</option>
+              <option value="enabled">Enabled</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="mb-1 pb-1">

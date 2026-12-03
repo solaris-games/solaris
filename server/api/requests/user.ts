@@ -174,6 +174,7 @@ export const parseUpdateSettingsRequest: Validator<UserGameSettings> = object({
         carrierPathDashLength: numberAdv({
             sign: "positive",
         }),
+        highlightedPathTickMarkers: enabledDisabled,
         territoryStyle: stringEnumeration<
             SettingTerritoryStyle,
             SettingTerritoryStyle[]

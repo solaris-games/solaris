@@ -73,6 +73,7 @@ onMounted(() => {
     pathfindingService: serviceProvider.pathfindingService,
     tooltips: new GameTooltips(),
     technologyService: serviceProvider.technologyService,
+    carrierTravelService: serviceProvider.carrierTravelService,
   };
 
   // we use toRaw since the renderer does not use reactivity

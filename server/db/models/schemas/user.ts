@@ -139,6 +139,12 @@ const schema = new Schema({
                 min: 4,
                 max: 16,
             },
+            highlightedPathTickMarkers: {
+                type: Types.String,
+                required: false,
+                enum: ["enabled", "disabled"],
+                default: "disabled",
+            },
             territoryStyle: {
                 type: Types.String,
                 required: false,

@@ -45,6 +45,7 @@ export type UserGameSettings = {
         carrierDirectionIndicator: SettingCarrierDirectionIndicator;
         carrierPathWidth: number;
         carrierPathDashLength: number;
+        highlightedPathTickMarkers: SettingEnabledDisabled;
         territoryStyle: SettingTerritoryStyle;
         territoryOpacity: number;
         marchingSquareGridSize: number;

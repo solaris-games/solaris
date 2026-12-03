@@ -144,6 +144,8 @@ export class Map {
 
         this.pathManager = new PathManager(
             services.distanceService,
+            services.starDataService,
+            services.carrierTravelService,
             game,
             userSettings,
             this,
