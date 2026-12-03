@@ -29,6 +29,7 @@ type SegmentPath = PathBase & {
     style: "normal" | "looped";
     pointA: Location;
     pointB: Location;
+    carrierDirections: Map<string, boolean>;
 };
 
 type HighlightedPath = PathBase & {
@@ -132,6 +133,9 @@ export class PathManager {
         const pointA = mapObjects[0].location;
         const pointB = mapObjects[1].location;
 
+        // pointA is always the endpoint with the larger _id
+        const forward = objectA._id > objectB._id;
+
         let path = this.paths.get(pathID);
         if (!path) {
             path = {
@@ -147,6 +151,7 @@ export class PathManager {
                 carriers: [],
                 pointA,
                 pointB,
+                carrierDirections: new Map(),
                 graphics: this._createSegmentPathGraphics(
                     pointA,
                     pointB,
@@ -158,6 +163,9 @@ export class PathManager {
         }
         if (!this._pathContainsCarrier(sourceCarrier, path)) {
             path.carriers.push(sourceCarrier.data);
+        }
+        if (path.style !== "highlighted") {
+            path.carrierDirections.set(sourceCarrier.data._id, forward);
         }
 
         this._updatePath(path);
@@ -173,6 +181,9 @@ export class PathManager {
         const carrierIndex = path.carriers.indexOf(carrier);
         if (carrierIndex >= 0) {
             path.carriers.splice(carrierIndex, 1);
+        }
+        if (path.style !== "highlighted") {
+            path.carrierDirections.delete(carrier._id);
         }
         if (path.carriers.length === 0) {
             this._detachGraphics(path.graphics);
@@ -197,6 +208,7 @@ export class PathManager {
                 path.pointB,
                 path.style,
                 path.colour,
+                path.carrierDirections,
             );
             path.graphics.alpha = path.baseAlpha + path.carriers.length * 0.1;
         }
@@ -392,6 +404,7 @@ export class PathManager {
         pointB: Location,
         style: SegmentPath["style"],
         pathColour: string,
+        carrierDirections?: Map<string, boolean>,
     ) {
         path.clear();
 
@@ -407,6 +420,61 @@ export class PathManager {
             this._fillSegment(path, 0, pathLength, lineWidth / 3.0, pathColour);
         } else {
             this._drawDashedSegments(path, pathLength, lineWidth, pathColour);
+        }
+
+        if (
+            this.userSettings!.map.carrierDirectionIndicator === "always" &&
+            carrierDirections
+        ) {
+            this._drawSegmentDirectionIndicators(
+                path,
+                pathLength,
+                lineWidth,
+                carrierDirections,
+                pathColour,
+            );
+        }
+    }
+
+    _drawSegmentDirectionIndicators(
+        path: PIXI.Graphics,
+        pathLength: number,
+        lineWidth: number,
+        carrierDirections: Map<string, boolean>,
+        pathColour: string,
+    ) {
+        let hasForward = false;
+        let hasReverse = false;
+        for (const forward of carrierDirections.values()) {
+            if (forward) {
+                hasForward = true;
+            } else {
+                hasReverse = true;
+            }
+        }
+
+        const tipLength = Math.max(4, lineWidth * 4);
+
+        if (hasForward) {
+            this._drawTriangleTip(
+                path,
+                { x: (pathLength * 2) / 3, y: 0 },
+                0,
+                pathColour,
+                tipLength,
+                true,
+            );
+        }
+        if (hasReverse) {
+            const x = hasForward ? pathLength / 3 : (pathLength * 2) / 3;
+            this._drawTriangleTip(
+                path,
+                { x, y: 0 },
+                Math.PI,
+                pathColour,
+                tipLength,
+                true,
+            );
         }
     }
 
@@ -521,24 +589,32 @@ export class PathManager {
         location: Location,
         angle: number,
         pathColour: string,
+        tipLength: number = 4,
+        hollow: boolean = false,
     ) {
-        const TIP_LENGTH = 4;
-        const HALF_WIDTH = TIP_LENGTH * 0.75;
+        const halfWidth = tipLength * 0.75;
 
-        const tipX = location.x + TIP_LENGTH * Math.cos(angle);
-        const tipY = location.y + TIP_LENGTH * Math.sin(angle);
-        const baseX = location.x - (TIP_LENGTH / 2) * Math.cos(angle);
-        const baseY = location.y - (TIP_LENGTH / 2) * Math.sin(angle);
-        const perpX = -Math.sin(angle) * HALF_WIDTH;
-        const perpY = Math.cos(angle) * HALF_WIDTH;
+        const tipX = location.x + tipLength * Math.cos(angle);
+        const tipY = location.y + tipLength * Math.sin(angle);
+        const baseX = location.x - (tipLength / 2) * Math.cos(angle);
+        const baseY = location.y - (tipLength / 2) * Math.sin(angle);
+        const perpX = -Math.sin(angle) * halfWidth;
+        const perpY = Math.cos(angle) * halfWidth;
 
         path.moveTo(tipX, tipY);
         path.lineTo(baseX + perpX, baseY + perpY);
         path.lineTo(baseX - perpX, baseY - perpY);
         path.closePath();
-        path.fill({
-            color: pathColour,
-        });
+        if (hollow) {
+            path.stroke({
+                width: 0.5,
+                color: pathColour,
+            });
+        } else {
+            path.fill({
+                color: pathColour,
+            });
+        }
     }
 
     _pathContainsCarrier(carrierMapObject: MapObject, path: Path) {
