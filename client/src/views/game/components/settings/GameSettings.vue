@@ -117,6 +117,15 @@
               :compareValue="compareSettings.general.playerOnlineStatus"
             />
             <game-setting-value
+              title="Player IP Warning"
+              tooltip="Show warnings when players use the same IP to prevent multiboxing. Only disable this if you are sure"
+              :valueText="
+                getFriendlyText(game.settings.general.playerIPWarning)
+              "
+              :value="game.settings.general.playerIPWarning"
+              :compareValue="compareSettings.general.playerIPWarning"
+            />
+            <game-setting-value
               title="Advanced AI"
               tooltip="Use the advanced AI to replace defeated players"
               :valueText="getFriendlyText(game.settings.general.advancedAI)"
@@ -124,11 +133,25 @@
               :compareValue="compareSettings.general.advancedAI"
             />
             <game-setting-value
+              title="AFK Slots Open"
+              tooltip="Allow players to join into AFK slots"
+              :valueText="getFriendlyText(game.settings.general.afkSlotsOpen)"
+              :value="game.settings.general.afkSlotsOpen"
+              :compareValue="compareSettings.general.afkSlotsOpen"
+            />
+            <game-setting-value
               title="Allow Spectators"
               tooltip="Allow players to invite users to spectate the game"
               :valueText="getFriendlyText(game.settings.general.spectators)"
               :value="game.settings.general.spectators"
               :compareValue="compareSettings.general.spectators"
+            />
+            <game-setting-value
+              title="Random Player Slots"
+              tooltip="Players will only be able to join a random slot instead of choosing a specific one"
+              :valueText="getFriendlyText(game.settings.general.joinRandomSlot)"
+              :value="game.settings.general.joinRandomSlot"
+              :compareValue="compareSettings.general.joinRandomSlot"
             />
             <game-setting-value
               title="Allow Ready To Quit"
@@ -166,6 +189,13 @@
               :valueText="game.settings.general.readyToQuitVisibility"
               :value="game.settings.general.readyToQuitVisibility"
               :compareValue="compareSettings.general.readyToQuitVisibility"
+            />
+            <game-setting-value
+              title="Time Machine"
+              tooltip="Allow players to use the time machine to view previous ticks of the game"
+              :valueText="getFriendlyText(game.settings.general.timeMachine)"
+              :value="game.settings.general.timeMachine"
+              :compareValue="'disabled'"
             />
             <game-setting-value
               title="Players that will receive rank"
