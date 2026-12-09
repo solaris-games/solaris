@@ -19,10 +19,7 @@
     },
     "devDependencies": {
         "@types/d3-delaunay": "6.0.4",
-        "@types/jasmine": "5.1.5",
-        "@types/random-seed": "0.3.5",
-        "jasmine": "5.5.0",
-        "ts-node": "10.9.2"
+        "@types/random-seed": "0.3.5"
     },
     "files": [
         "/dist"

@@ -11,8 +11,8 @@
     "description": "",
     "dependencies": {},
     "devDependencies": {
-        "@types/jasmine": "5.1.5",
-        "jasmine": "5.5.0",
+        "@types/jasmine": "7.0.0",
+        "jasmine": "7.0.0",
         "ts-node": "10.9.2"
     },
     "files": [

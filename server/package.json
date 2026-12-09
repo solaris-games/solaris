@@ -57,12 +57,12 @@
         "@types/cookie-parser": "1.4.10",
         "@types/express": "5.0.6",
         "@types/express-session": "1.18.2",
-        "@types/jasmine": "5.1.5",
+        "@types/jasmine": "7.0.0",
         "@types/nodemailer": "8.0.2",
         "@types/compression": "1.8.1",
         "@types/luxon": "3.4.2",
         "@types/node": "24",
-        "jasmine": "5.13.0",
+        "jasmine": "7.0.0",
         "tsx": "4.22.4"
     }
 }
