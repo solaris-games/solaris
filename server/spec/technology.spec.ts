@@ -117,7 +117,7 @@ describe("technology", () => {
         expect(researchable).toBeTruthy();
     });
 
-    it("should return false for disabled technology", () => {
+    it("should return false for disabled technology when checking if researchable", () => {
         const game = {
             settings: {
                 technology: {
@@ -195,7 +195,7 @@ describe("technology", () => {
         expect(isEnabled).toBeTruthy();
     });
 
-    it("should return false for disabled technology", () => {
+    it("should return false for disabled technology when checking if enabled", () => {
         const game = {
             settings: {
                 technology: {

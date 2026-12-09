@@ -77,7 +77,7 @@ describe("validate", () => {
         expect(() => bigInt(2)).toThrow();
     });
 
-    it("validates objects correctly", () => {
+    it("validates any objects correctly", () => {
         const res = anyObject({});
 
         expect(res).toEqual({});
@@ -91,7 +91,7 @@ describe("validate", () => {
         expect(res3).toEqual([]);
     });
 
-    it("does not accept non-object-values", () => {
+    it("does not accept non-any-object-values", () => {
         expect(() => anyObject("asdf")).toThrow();
 
         expect(() => anyObject(2)).toThrow();

@@ -267,7 +267,7 @@ describe("diplomacy", () => {
         );
     });
 
-    it("should return enemies if at least one player is enemies", () => {
+    it("should return enemies between players if at least one player is enemies", () => {
         assertGetDiplomaticStatusBetweenPlayers("allies", "enemies", "enemies");
         assertGetDiplomaticStatusBetweenPlayers(
             "neutral",
