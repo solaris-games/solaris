@@ -29,6 +29,10 @@ However, a docker-based development workflow is also possible, although that mea
 
 *Note: it is recommended that you deactivate the Vue Devtools browser extension when developing Solaris unless strictly necessary. Otherwise, the size of the game state causes extreme slowdowns.*
 
+#### With Nix
+
+If you use [Nix](https://nixos.org/), you can get a shell with the usually required tools for Solaris development by running `nix develop`.
+
 #### Locally
 
 You need a MongoDB instance for Solaris. With `docker compose -f docker-compose.requirements.yml up` you can start one.
